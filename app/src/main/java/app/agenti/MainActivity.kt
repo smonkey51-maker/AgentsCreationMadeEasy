@@ -29,6 +29,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,6 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -84,12 +86,12 @@ private fun App(store: Store) {
             onContexts = { screen = Screen.Contexts })
         is Screen.Detail -> {
             val agent = agents.firstOrNull { it.id == s.id }
-            if (agent == null) screen = Screen.Home else DetailScreen(agent, current,
+            if (agent == null) screen = Screen.Home else DetailScreen(store, agent, current,
                 onBack = { screen = Screen.Home },
                 onEdit = { screen = Screen.Edit(agent.id) },
                 onDelete = { store.deleteAgent(active, agent.id); reload(); screen = Screen.Home })
         }
-        is Screen.Edit -> EditScreen(agents.firstOrNull { it.id == s.id },
+        is Screen.Edit -> EditScreen(store, agents.firstOrNull { it.id == s.id },
             onBack = { screen = Screen.Home },
             onSave = { name, role, text ->
                 store.saveAgent(active, s.id, name, role, text); reload(); screen = Screen.Home
@@ -136,10 +138,14 @@ private fun HomeScreen(ctx: Ctx, agents: List<Agent>, onOpen: (Agent) -> Unit, o
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DetailScreen(agent: Agent, ctx: Ctx, onBack: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun DetailScreen(store: Store, agent: Agent, ctx: Ctx, onBack: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     val context = LocalContext.current
     var request by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
+    val defaultLabel = Share.label(context, store.target())
+    val text = Prompt.forAgent(agent, ctx, request)
+    fun send() = Share.send(context, text, store.target())
     Scaffold(topBar = {
         TopAppBar(title = { Text(agent.name) }, navigationIcon = { TextButton(onClick = onBack) { Text("Indietro") } })
     }) { padding ->
@@ -147,15 +153,17 @@ private fun DetailScreen(agent: Agent, ctx: Ctx, onBack: () -> Unit, onEdit: () 
             if (agent.role.isNotBlank()) Text(agent.role, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(agent.instructions)
             OutlinedTextField(request, { request = it }, Modifier.fillMaxWidth(), label = { Text("Richiesta (facoltativa)") }, minLines = 3)
-            Button(onClick = { Share.send(context, Prompt.forAgent(agent, ctx, request)) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Invia a Claude")
+            Button(onClick = { if (defaultLabel != null) send() else picking = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (defaultLabel != null) "Invia a $defaultLabel" else "Invia a…")
             }
+            if (defaultLabel != null) TextButton(onClick = { picking = true }) { Text("Scegli un'altra app") }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onEdit) { Text("Modifica") }
                 OutlinedButton(onClick = { confirmDelete = true }) { Text("Elimina") }
             }
         }
     }
+    if (picking) SendDialog(onDismiss = { picking = false }, onPick = { pkg -> picking = false; Share.send(context, text, pkg) })
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Eliminare «${agent.name}»?") },
@@ -167,12 +175,14 @@ private fun DetailScreen(agent: Agent, ctx: Ctx, onBack: () -> Unit, onEdit: () 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditScreen(agent: Agent?, onBack: () -> Unit, onSave: (String, String, String) -> Unit) {
+private fun EditScreen(store: Store, agent: Agent?, onBack: () -> Unit, onSave: (String, String, String) -> Unit) {
     val context = LocalContext.current
     var name by remember { mutableStateOf(agent?.name.orEmpty()) }
     var role by remember { mutableStateOf(agent?.role.orEmpty()) }
     var text by remember { mutableStateOf(agent?.instructions.orEmpty()) }
     var idea by remember { mutableStateOf("") }
+    var picking by remember { mutableStateOf(false) }
+    val defaultLabel = Share.label(context, store.target())
     Scaffold(topBar = {
         TopAppBar(
             title = { Text(if (agent == null) "Nuovo agente" else "Modifica agente") },
@@ -187,19 +197,21 @@ private fun EditScreen(agent: Agent?, onBack: () -> Unit, onSave: (String, Strin
     }) { padding ->
         Column(Modifier.padding(padding).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (agent == null) {
-                Text("Far scrivere l'agente a Claude", style = MaterialTheme.typography.titleSmall)
+                Text("Far scrivere l'agente a un'AI", style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(idea, { idea = it }, Modifier.fillMaxWidth(), label = { Text("Che attività deve fare?") }, minLines = 2)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { Share.send(context, Prompt.forNewAgent(idea)) }, enabled = idea.isNotBlank()) { Text("Invia a Claude") }
+                    OutlinedButton(onClick = { if (defaultLabel != null) Share.send(context, Prompt.forNewAgent(idea), store.target()) else picking = true }, enabled = idea.isNotBlank()) {
+                        Text(if (defaultLabel != null) "Invia a $defaultLabel" else "Invia a…")
+                    }
                     OutlinedButton(onClick = {
                         val clip = (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
                             .primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
                         val parsed = AgentFile.parseLoose(clip)
                         if (parsed == null || parsed.body.isBlank()) toast(context, "Negli appunti non c'è un agente nel formato giusto")
                         else { name = parsed.fields["name"].orEmpty(); role = parsed.fields["role"].orEmpty(); text = parsed.body }
-                    }) { Text("Incolla da Claude") }
+                    }) { Text("Incolla agente") }
                 }
-                Text("Copia la risposta di Claude e premi «Incolla da Claude», oppure scrivi l'agente a mano qui sotto.",
+                Text("Copia la risposta dell'AI e premi «Incolla agente», oppure scrivi l'agente a mano qui sotto.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Nome") }, singleLine = true)
@@ -207,6 +219,7 @@ private fun EditScreen(agent: Agent?, onBack: () -> Unit, onSave: (String, Strin
             OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("Istruzioni") }, minLines = 8)
         }
     }
+    if (picking) SendDialog(onDismiss = { picking = false }, onPick = { pkg -> picking = false; Share.send(context, Prompt.forNewAgent(idea), pkg) })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -218,6 +231,7 @@ private fun ContextsScreen(store: Store, contexts: List<Ctx>, current: Ctx, onBa
     var duplicating by remember { mutableStateOf(false) }
     var copyName by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
+    var targetPkg by remember { mutableStateOf(store.target()) }
 
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) runCatching { context.contentResolver.openOutputStream(uri)!!.use { store.exportContext(current.slug, it) } }
@@ -244,6 +258,13 @@ private fun ContextsScreen(store: Store, contexts: List<Ctx>, current: Ctx, onBa
                 OutlinedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), label = { Text("Regole del contesto, aggiunte a ogni agente") }, minLines = 4)
                 Button(onClick = { store.saveContext(current.slug, name.ifBlank { current.name }, notes); onChanged() }, modifier = Modifier.fillMaxWidth()) {
                     Text("Salva contesto")
+                }
+                Text("App a cui inviare gli agenti", style = MaterialTheme.typography.titleSmall)
+                for ((pkg, label) in listOf<Pair<String?, String>>(null to "Chiedi ogni volta") + Share.installed(context).map { it.pkg to it.label }) {
+                    Row(Modifier.fillMaxWidth().clickable { store.setTarget(pkg); targetPkg = pkg }, verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = targetPkg == pkg, onClick = { store.setTarget(pkg); targetPkg = pkg })
+                        Text(label)
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { copyName = current.name + " copia"; duplicating = true }) { Text("Duplica") }
@@ -277,5 +298,22 @@ private fun ContextsScreen(store: Store, contexts: List<Ctx>, current: Ctx, onBa
             }) { Text("Elimina") }
         },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annulla") } },
+    )
+}
+
+@Composable
+private fun SendDialog(onDismiss: () -> Unit, onPick: (String?) -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Invia a") },
+        text = {
+            Column {
+                for (t in Share.installed(context)) TextButton(onClick = { onPick(t.pkg) }, modifier = Modifier.fillMaxWidth()) { Text(t.label) }
+                TextButton(onClick = { onPick(null) }, modifier = Modifier.fillMaxWidth()) { Text("Altre app") }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annulla") } },
     )
 }

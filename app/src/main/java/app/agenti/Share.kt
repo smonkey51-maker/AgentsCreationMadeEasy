@@ -27,18 +27,38 @@ object Prompt {
     """.trimIndent()
 }
 
-object Share {
-    private const val CLAUDE_PACKAGE = "com.anthropic.claude"
+/** App AI a cui si può inviare un agente. Compare nell'elenco solo se installata. */
+data class Target(val label: String, val pkg: String)
 
-    /** Apre l'app Claude con il testo pronto; se non c'è, mostra la scelta delle app. */
-    fun send(context: Context, text: String) {
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, text)
-        }
-        val direct = Intent(send).setPackage(CLAUDE_PACKAGE)
-        val intent = if (direct.resolveActivity(context.packageManager) != null) direct
-        else Intent.createChooser(send, "Invia a")
+object Share {
+    val KNOWN = listOf(
+        Target("Claude", "com.anthropic.claude"),
+        Target("ChatGPT", "com.openai.chatgpt"),
+        Target("Gemini", "com.google.android.apps.bard"),
+        Target("Copilot", "com.microsoft.copilot"),
+        Target("Perplexity", "ai.perplexity.app.android"),
+        Target("Le Chat", "ai.mistral.chat"),
+        Target("DeepSeek", "com.deepseek.chat"),
+        Target("Grok", "ai.x.grok"),
+    )
+
+    private fun sendIntent(text: String) = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+
+    private fun accepts(context: Context, pkg: String): Boolean =
+        Intent(sendIntent("")).setPackage(pkg).resolveActivity(context.packageManager) != null
+
+    /** Le app AI note che sono installate e accettano testo condiviso. */
+    fun installed(context: Context): List<Target> = KNOWN.filter { accepts(context, it.pkg) }
+
+    fun label(context: Context, pkg: String?): String? = installed(context).firstOrNull { it.pkg == pkg }?.label
+
+    /** Invia il testo all'app indicata. Senza app (o se non c'è più) mostra la scelta di Android. */
+    fun send(context: Context, text: String, pkg: String?) {
+        val intent = if (pkg != null && accepts(context, pkg)) Intent(sendIntent(text)).setPackage(pkg)
+        else Intent.createChooser(sendIntent(text), "Invia a")
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }

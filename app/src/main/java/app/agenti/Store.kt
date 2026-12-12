@@ -51,6 +51,11 @@ class Store(private val app: Context) {
 
     fun setActive(slug: String) { prefs.edit().putString("active", slug).apply() }
 
+    /** App AI predefinita per l'invio (nome del pacchetto), o null per scegliere ogni volta. */
+    fun target(): String? = prefs.getString("target", null)
+
+    fun setTarget(pkg: String?) { prefs.edit().putString("target", pkg).apply() }
+
     fun activeContext(): Ctx = readContext(dir(activeSlug()))
 
     fun agents(slug: String): List<Agent> =
