@@ -48,3 +48,12 @@ class AgentFileTest {
         assertNull(AgentFile.parseLoose("Ciao, non c'è nessun file qui."))
     }
 }
+
+class UpdaterTest {
+    @Test fun numeroDiBuildDalNomeDelFile() {
+        assertEquals(12L, Updater.buildOf("Agenti-12.apk"))
+        assertEquals(7L, Updater.buildOf("Turni-7.apk"))
+        assertNull(Updater.buildOf("agenti.apk"))
+        assertNull(Updater.buildOf("Agenti-12.zip"))
+    }
+}

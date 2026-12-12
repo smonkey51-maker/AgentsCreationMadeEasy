@@ -12,8 +12,10 @@ android {
         applicationId = "app.agenti"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // Sulla Action il numero di build cresce a ogni esecuzione: serve a capire quale APK è più recente.
+        val build = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionCode = build
+        versionName = "1.0.$build"
     }
 
     // Chiave fissa e non segreta: l'APK non va sugli store, ma deve poter

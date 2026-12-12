@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,9 +44,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.launch
+import java.io.File
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,6 +64,7 @@ private sealed interface Screen {
     data class Detail(val id: String) : Screen
     data class Edit(val id: String?) : Screen
     data object Contexts : Screen
+    data object Settings : Screen
 }
 
 @Composable
@@ -69,6 +75,13 @@ private fun App(store: Store) {
     var active by remember { mutableStateOf(store.activeSlug()) }
     var agents by remember { mutableStateOf(store.agents(active)) }
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
+    var update by remember { mutableStateOf<Update?>(null) }
+
+    // Con il token salvato, all'apertura controlla in silenzio se c'è una versione nuova.
+    LaunchedEffect(Unit) {
+        val token = Secret(context, "github").get() ?: return@LaunchedEffect
+        update = withContext(Dispatchers.IO) { runCatching { Updater.check(token, Updater.installedBuild(context)) }.getOrNull() }
+    }
 
     // Rilegge i dati dal disco e aggiorna il widget sulla home.
     fun reload() {
@@ -80,8 +93,9 @@ private fun App(store: Store) {
     BackHandler(screen != Screen.Home) { screen = Screen.Home }
 
     when (val s = screen) {
-        Screen.Home -> HomeScreen(current, agents,
+        Screen.Home -> HomeScreen(current, agents, update,
             onOpen = { screen = Screen.Detail(it.id) },
+            onSettings = { screen = Screen.Settings },
             onNew = { screen = Screen.Edit(null) },
             onContexts = { screen = Screen.Contexts })
         is Screen.Detail -> {
@@ -96,6 +110,7 @@ private fun App(store: Store) {
             onSave = { name, role, text ->
                 store.saveAgent(active, s.id, name, role, text); reload(); screen = Screen.Home
             })
+        Screen.Settings -> SettingsScreen(store, update, onFound = { update = it }, onBack = { screen = Screen.Home })
         Screen.Contexts -> ContextsScreen(store, contexts, current,
             onBack = { screen = Screen.Home },
             onChanged = { reload() })
@@ -106,12 +121,15 @@ private fun toast(context: Context, text: String) = Toast.makeText(context, text
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeScreen(ctx: Ctx, agents: List<Agent>, onOpen: (Agent) -> Unit, onNew: () -> Unit, onContexts: () -> Unit) {
+private fun HomeScreen(ctx: Ctx, agents: List<Agent>, update: Update?, onOpen: (Agent) -> Unit, onSettings: () -> Unit, onNew: () -> Unit, onContexts: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(ctx.name) },
-                actions = { TextButton(onClick = onContexts) { Text("Contesti") } },
+                actions = {
+                    TextButton(onClick = onContexts) { Text("Contesti") }
+                    TextButton(onClick = onSettings) { Text("Impostazioni") }
+                },
             )
         },
         bottomBar = {
@@ -123,6 +141,9 @@ private fun HomeScreen(ctx: Ctx, agents: List<Agent>, onOpen: (Agent) -> Unit, o
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(vertical = 8.dp)) {
+                if (update != null) item {
+                    TextButton(onClick = onSettings, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Disponibile la build ${update.code}: aggiorna") }
+                }
                 items(agents, key = { it.id }) { agent ->
                     ListItem(
                         headlineContent = { Text(agent.name) },
@@ -231,7 +252,6 @@ private fun ContextsScreen(store: Store, contexts: List<Ctx>, current: Ctx, onBa
     var duplicating by remember { mutableStateOf(false) }
     var copyName by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
-    var targetPkg by remember { mutableStateOf(store.target()) }
 
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) runCatching { context.contentResolver.openOutputStream(uri)!!.use { store.exportContext(current.slug, it) } }
@@ -258,13 +278,6 @@ private fun ContextsScreen(store: Store, contexts: List<Ctx>, current: Ctx, onBa
                 OutlinedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), label = { Text("Regole del contesto, aggiunte a ogni agente") }, minLines = 4)
                 Button(onClick = { store.saveContext(current.slug, name.ifBlank { current.name }, notes); onChanged() }, modifier = Modifier.fillMaxWidth()) {
                     Text("Salva contesto")
-                }
-                Text("App a cui inviare gli agenti", style = MaterialTheme.typography.titleSmall)
-                for ((pkg, label) in listOf<Pair<String?, String>>(null to "Chiedi ogni volta") + Share.installed(context).map { it.pkg to it.label }) {
-                    Row(Modifier.fillMaxWidth().clickable { store.setTarget(pkg); targetPkg = pkg }, verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = targetPkg == pkg, onClick = { store.setTarget(pkg); targetPkg = pkg })
-                        Text(label)
-                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { copyName = current.name + " copia"; duplicating = true }) { Text("Duplica") }
@@ -317,4 +330,70 @@ private fun SendDialog(onDismiss: () -> Unit, onCopy: () -> Unit, onPick: (Strin
         confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annulla") } },
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsScreen(store: Store, found: Update?, onFound: (Update?) -> Unit, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val secret = remember { Secret(context, "github") }
+    var targetPkg by remember { mutableStateOf(store.target()) }
+    var token by remember { mutableStateOf("") }
+    var hasToken by remember { mutableStateOf(secret.get() != null) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    Scaffold(topBar = {
+        TopAppBar(title = { Text("Impostazioni") }, navigationIcon = { TextButton(onClick = onBack) { Text("Indietro") } })
+    }) { padding ->
+        Column(Modifier.padding(padding).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("App a cui inviare gli agenti", style = MaterialTheme.typography.titleSmall)
+            for ((pkg, label) in listOf<Pair<String?, String>>(null to "Chiedi ogni volta") + Share.installed(context).map { it.pkg to it.label }) {
+                Row(Modifier.fillMaxWidth().clickable { store.setTarget(pkg); targetPkg = pkg }, verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = targetPkg == pkg, onClick = { store.setTarget(pkg); targetPkg = pkg })
+                    Text(label)
+                }
+            }
+
+            Text("Aggiornamenti", style = MaterialTheme.typography.titleSmall)
+            Text("Versione installata ${Updater.installedName(context)}, build ${Updater.installedBuild(context)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!hasToken) {
+                Text(
+                    "Il repo è privato: incolla un token di GitHub con sola lettura dei contenuti (Contents: Read-only) per ${Updater.REPO}. Resta sul telefono, cifrato.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(token, { token = it }, Modifier.fillMaxWidth(), label = { Text("Token GitHub") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                Button(enabled = token.isNotBlank(), onClick = { secret.set(token); token = ""; hasToken = true; status = null }) { Text("Salva token") }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(enabled = !busy, onClick = {
+                        scope.launch {
+                            busy = true; status = "Controllo in corso…"
+                            val r = withContext(Dispatchers.IO) { runCatching { Updater.check(secret.get().orEmpty(), Updater.installedBuild(context)) } }
+                            busy = false
+                            r.onSuccess { onFound(it); status = if (it == null) "Hai già l'ultima versione." else "Disponibile la build ${it.code}." }
+                                .onFailure { status = it.message ?: "Controllo non riuscito" }
+                        }
+                    }) { Text("Controlla aggiornamenti") }
+                    TextButton(onClick = { secret.set(null); hasToken = false; onFound(null); status = null }) { Text("Rimuovi token") }
+                }
+            }
+            status?.let { Text(it) }
+            if (found != null && hasToken) Button(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
+                if (!Updater.canInstall(context)) {
+                    status = "Consenti ad Agenti di installare app, poi torna qui e riprova."
+                    Updater.askInstallPermission(context)
+                    return@Button
+                }
+                scope.launch {
+                    busy = true; status = "Download in corso…"
+                    val file = File(context.cacheDir, "aggiornamento/${found.name}")
+                    val r = withContext(Dispatchers.IO) { runCatching { Updater.download(secret.get().orEmpty(), found, file); Updater.install(context, file) } }
+                    busy = false
+                    status = r.exceptionOrNull()?.let { it.message ?: "Aggiornamento non riuscito" } ?: "Conferma l'installazione quando Android lo chiede."
+                }
+            }) { Text("Scarica e installa la build ${found.code}") }
+        }
+    }
 }
