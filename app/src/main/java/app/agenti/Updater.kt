@@ -42,19 +42,25 @@ object Updater {
             readTimeout = 60_000
             setRequestProperty("Accept", accept)
             if (token != null) {
-                setRequestProperty("Authorization", "Bearer $token")
+                setRequestProperty("Authorization", "Bearer ${token.trim()}")
                 setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
             }
         }
+
+    /** Il messaggio con cui GitHub spiega il rifiuto, per capire cosa non va nel token. */
+    private fun detail(conn: HttpURLConnection): String =
+        runCatching {
+            JSONObject(conn.errorStream.bufferedReader().use { it.readText() }).optString("message")
+        }.getOrDefault("").ifBlank { "nessun dettaglio" }
 
     /** Restituisce l'aggiornamento disponibile, o null se l'app è già l'ultima versione. */
     fun check(token: String, installed: Long): Update? {
         val conn = open("https://api.github.com/repos/$REPO/releases/latest", token, "application/vnd.github+json")
         when (conn.responseCode) {
             200 -> Unit
-            401, 403 -> throw IOException("Token non valido o scaduto")
-            404 -> throw IOException("Nessuna release trovata, oppure il token non vede il repo")
-            else -> throw IOException("GitHub ha risposto ${conn.responseCode}")
+            401, 403 -> throw IOException("Token non valido o scaduto (GitHub ${conn.responseCode}: ${detail(conn)})")
+            404 -> throw IOException("GitHub 404: ${detail(conn)}. Nessuna release, oppure il token non vede il repo")
+            else -> throw IOException("GitHub ${conn.responseCode}: ${detail(conn)}")
         }
         val assets = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).getJSONArray("assets")
         var best: Update? = null
