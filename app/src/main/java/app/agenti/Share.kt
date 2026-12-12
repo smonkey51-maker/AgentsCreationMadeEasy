@@ -1,7 +1,10 @@
 package app.agenti
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 
 object Prompt {
     /** Testo che l'agente manda a Claude: ruolo, istruzioni, contesto e uno spazio per la richiesta. */
@@ -54,6 +57,13 @@ object Share {
     fun installed(context: Context): List<Target> = KNOWN.filter { accepts(context, it.pkg) }
 
     fun label(context: Context, pkg: String?): String? = installed(context).firstOrNull { it.pkg == pkg }?.label
+
+    /** Copia il testo negli appunti, per chi usa un'AI senza app o senza condivisione. */
+    fun copy(context: Context, text: String) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("Agente", text))
+        Toast.makeText(context, "Testo copiato", Toast.LENGTH_SHORT).show()
+    }
 
     /** Invia il testo all'app indicata. Senza app (o se non c'è più) mostra la scelta di Android. */
     fun send(context: Context, text: String, pkg: String?) {

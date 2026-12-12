@@ -163,7 +163,7 @@ private fun DetailScreen(store: Store, agent: Agent, ctx: Ctx, onBack: () -> Uni
             }
         }
     }
-    if (picking) SendDialog(onDismiss = { picking = false }, onPick = { pkg -> picking = false; Share.send(context, text, pkg) })
+    if (picking) SendDialog(onDismiss = { picking = false }, onCopy = { picking = false; Share.copy(context, text) }, onPick = { pkg -> picking = false; Share.send(context, text, pkg) })
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Eliminare «${agent.name}»?") },
@@ -219,7 +219,7 @@ private fun EditScreen(store: Store, agent: Agent?, onBack: () -> Unit, onSave: 
             OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("Istruzioni") }, minLines = 8)
         }
     }
-    if (picking) SendDialog(onDismiss = { picking = false }, onPick = { pkg -> picking = false; Share.send(context, Prompt.forNewAgent(idea), pkg) })
+    if (picking) SendDialog(onDismiss = { picking = false }, onCopy = { picking = false; Share.copy(context, Prompt.forNewAgent(idea)) }, onPick = { pkg -> picking = false; Share.send(context, Prompt.forNewAgent(idea), pkg) })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -302,7 +302,7 @@ private fun ContextsScreen(store: Store, contexts: List<Ctx>, current: Ctx, onBa
 }
 
 @Composable
-private fun SendDialog(onDismiss: () -> Unit, onPick: (String?) -> Unit) {
+private fun SendDialog(onDismiss: () -> Unit, onCopy: () -> Unit, onPick: (String?) -> Unit) {
     val context = LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -311,6 +311,7 @@ private fun SendDialog(onDismiss: () -> Unit, onPick: (String?) -> Unit) {
             Column {
                 for (t in Share.installed(context)) TextButton(onClick = { onPick(t.pkg) }, modifier = Modifier.fillMaxWidth()) { Text(t.label) }
                 TextButton(onClick = { onPick(null) }, modifier = Modifier.fillMaxWidth()) { Text("Altre app") }
+                TextButton(onClick = onCopy, modifier = Modifier.fillMaxWidth()) { Text("Copia il testo") }
             }
         },
         confirmButton = {},

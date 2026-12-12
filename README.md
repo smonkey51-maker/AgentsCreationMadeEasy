@@ -8,9 +8,9 @@ L'app non esegue gli agenti e non usa chiavi API. Gli agenti sono file di testo:
 
 - **Agente**: un file `.md` con nome, ruolo e istruzioni, nello stesso formato di `.claude/agents/`.
 - **Contesto**: una cartella con `contesto.md` (nome e regole comuni, aggiunte a ogni agente) e una cartella `agents/`. Per usare gli stessi agenti in un altro ambito si duplica il contesto e si modifica solo `contesto.md`.
-- **Nuovo agente dall'app**: si scrive a mano, oppure si descrive l'attività, si invia la richiesta a un'AI e si incolla la risposta con «Incolla agente».
+- **Nuovo agente dall'app**: si scrive a mano, oppure si descrive l'attività, si invia la richiesta a un'AI e si incolla la risposta con «Incolla agente», anche se l'AI ha aggiunto frasi prima o dopo il file.
 - **Widget**: mostra gli agenti del contesto attivo. Un tocco invia l'agente all'app AI predefinita (o apre la scelta delle app), il titolo apre l'app.
-- **Destinazione**: in Contesti si sceglie l'app predefinita tra quelle installate (Claude, ChatGPT, Gemini, Copilot, Perplexity, Le Chat, DeepSeek, Grok) oppure «Chiedi ogni volta». «Altre app» apre la condivisione di Android, che raggiunge qualsiasi app che accetti testo.
+- **Destinazione**: in Contesti si sceglie l'app predefinita tra quelle installate (Claude, ChatGPT, Gemini, Copilot, Perplexity, Le Chat, DeepSeek, Grok) oppure «Chiedi ogni volta». «Altre app» apre la condivisione di Android, che raggiunge qualsiasi app che accetti testo. «Copia il testo» lo mette negli appunti, per le AI senza app o senza condivisione.
 - **Esporta e importa**: un contesto diventa uno `.zip` (con solo `contesto.md` e `agents/*.md`) da spostare su un altro telefono o da tenere come copia.
 
 Gli agenti di partenza (Codice, Sito, Ricerca, Documenti, Mail) sono in `app/src/main/assets/seed/` e si copiano nel telefono al primo avvio.

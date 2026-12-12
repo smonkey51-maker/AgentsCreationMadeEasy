@@ -31,4 +31,20 @@ class AgentFileTest {
         assertEquals("codice-2", AgentFile.slug("Codice", setOf("codice")))
         assertEquals("agente", AgentFile.slug("???", emptySet()))
     }
+
+    @Test fun fraseDavantiEDopoIlFile() {
+        val p = AgentFile.parseLoose("Ecco l'agente:\n\n```markdown\n---\nname: Viaggi\nrole: Organizza viaggi\n---\nSei un assistente.\n- punto\n```\n\nDimmi se vuoi cambiare qualcosa.")
+        assertNotNull(p)
+        assertEquals("Viaggi", p!!.fields["name"])
+        assertEquals("Sei un assistente.\n- punto", p.body)
+    }
+
+    @Test fun fileSenzaRecinzioniConFraseDavanti() {
+        val p = AgentFile.parseLoose("Certo!\n---\nname: A\nrole: B\n---\nTesto.")
+        assertEquals("Testo.", p!!.body)
+    }
+
+    @Test fun nonUnAgente() {
+        assertNull(AgentFile.parseLoose("Ciao, non c'è nessun file qui."))
+    }
 }

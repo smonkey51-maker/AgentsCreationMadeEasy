@@ -22,14 +22,21 @@ object AgentFile {
         return ParsedFile(fields, body)
     }
 
-    /** Come [parse], ma toglie prima le recinzioni di codice che Claude aggiunge spesso. */
+    /**
+     * Come [parse], ma tollera ciò che le AI aggiungono: una frase prima del file, una dopo,
+     * le recinzioni di codice. Il file inizia alla prima riga `---`.
+     */
     fun parseLoose(text: String): ParsedFile? {
-        var t = text.replace("\r\n", "\n").trim()
-        if (t.startsWith("```")) {
-            t = t.substringAfter('\n', "").trim()
-            if (t.endsWith("```")) t = t.removeSuffix("```").trim()
-        }
-        return parse(t)
+        val lines = text.replace("\r\n", "\n").lines()
+        val start = lines.indexOfFirst { it.trim() == "---" }
+        if (start < 0) return null
+        val rest = lines.drop(start)
+        val close = rest.drop(1).indexOfFirst { it.trim() == "---" } + 1
+        if (close <= 0) return null
+        // Un numero dispari di recinzioni dopo l'intestazione vuol dire che l'ultima chiude il file.
+        val fences = rest.indices.filter { it > close && rest[it].trim().startsWith("```") }
+        val kept = if (fences.size % 2 == 1) rest.take(fences.last()) else rest
+        return parse(kept.joinToString("\n"))
     }
 
     fun render(fields: Map<String, String>, body: String): String {
