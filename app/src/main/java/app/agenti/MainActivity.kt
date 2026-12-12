@@ -1,0 +1,281 @@
+package app.agenti
+
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.glance.appwidget.updateAll
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { AgentiTheme { App(Store(applicationContext)) } }
+    }
+}
+
+private sealed interface Screen {
+    data object Home : Screen
+    data class Detail(val id: String) : Screen
+    data class Edit(val id: String?) : Screen
+    data object Contexts : Screen
+}
+
+@Composable
+private fun App(store: Store) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var contexts by remember { mutableStateOf(store.contexts()) }
+    var active by remember { mutableStateOf(store.activeSlug()) }
+    var agents by remember { mutableStateOf(store.agents(active)) }
+    var screen by remember { mutableStateOf<Screen>(Screen.Home) }
+
+    // Rilegge i dati dal disco e aggiorna il widget sulla home.
+    fun reload() {
+        contexts = store.contexts(); active = store.activeSlug(); agents = store.agents(active)
+        scope.launch { AgentsWidget().updateAll(context) }
+    }
+
+    val current = contexts.firstOrNull { it.slug == active } ?: contexts.first()
+    BackHandler(screen != Screen.Home) { screen = Screen.Home }
+
+    when (val s = screen) {
+        Screen.Home -> HomeScreen(current, agents,
+            onOpen = { screen = Screen.Detail(it.id) },
+            onNew = { screen = Screen.Edit(null) },
+            onContexts = { screen = Screen.Contexts })
+        is Screen.Detail -> {
+            val agent = agents.firstOrNull { it.id == s.id }
+            if (agent == null) screen = Screen.Home else DetailScreen(agent, current,
+                onBack = { screen = Screen.Home },
+                onEdit = { screen = Screen.Edit(agent.id) },
+                onDelete = { store.deleteAgent(active, agent.id); reload(); screen = Screen.Home })
+        }
+        is Screen.Edit -> EditScreen(agents.firstOrNull { it.id == s.id },
+            onBack = { screen = Screen.Home },
+            onSave = { name, role, text ->
+                store.saveAgent(active, s.id, name, role, text); reload(); screen = Screen.Home
+            })
+        Screen.Contexts -> ContextsScreen(store, contexts, current,
+            onBack = { screen = Screen.Home },
+            onChanged = { reload() })
+    }
+}
+
+private fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeScreen(ctx: Ctx, agents: List<Agent>, onOpen: (Agent) -> Unit, onNew: () -> Unit, onContexts: () -> Unit) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(ctx.name) },
+                actions = { TextButton(onClick = onContexts) { Text("Contesti") } },
+            )
+        },
+        bottomBar = {
+            Button(onClick = onNew, modifier = Modifier.fillMaxWidth().padding(16.dp)) { Text("Nuovo agente") }
+        },
+    ) { padding ->
+        if (agents.isEmpty()) {
+            Text("Nessun agente in questo contesto.", Modifier.padding(padding).padding(16.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(vertical = 8.dp)) {
+                items(agents, key = { it.id }) { agent ->
+                    ListItem(
+                        headlineContent = { Text(agent.name) },
+                        supportingContent = { if (agent.role.isNotBlank()) Text(agent.role) },
+                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
+                        modifier = Modifier.clickable { onOpen(agent) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DetailScreen(agent: Agent, ctx: Ctx, onBack: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+    val context = LocalContext.current
+    var request by remember { mutableStateOf("") }
+    var confirmDelete by remember { mutableStateOf(false) }
+    Scaffold(topBar = {
+        TopAppBar(title = { Text(agent.name) }, navigationIcon = { TextButton(onClick = onBack) { Text("Indietro") } })
+    }) { padding ->
+        Column(Modifier.padding(padding).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (agent.role.isNotBlank()) Text(agent.role, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(agent.instructions)
+            OutlinedTextField(request, { request = it }, Modifier.fillMaxWidth(), label = { Text("Richiesta (facoltativa)") }, minLines = 3)
+            Button(onClick = { Share.send(context, Prompt.forAgent(agent, ctx, request)) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Invia a Claude")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onEdit) { Text("Modifica") }
+                OutlinedButton(onClick = { confirmDelete = true }) { Text("Elimina") }
+            }
+        }
+    }
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text("Eliminare «${agent.name}»?") },
+        text = { Text("Il file dell'agente viene rimosso da questo contesto.") },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Elimina") } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annulla") } },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditScreen(agent: Agent?, onBack: () -> Unit, onSave: (String, String, String) -> Unit) {
+    val context = LocalContext.current
+    var name by remember { mutableStateOf(agent?.name.orEmpty()) }
+    var role by remember { mutableStateOf(agent?.role.orEmpty()) }
+    var text by remember { mutableStateOf(agent?.instructions.orEmpty()) }
+    var idea by remember { mutableStateOf("") }
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text(if (agent == null) "Nuovo agente" else "Modifica agente") },
+            navigationIcon = { TextButton(onClick = onBack) { Text("Indietro") } },
+        )
+    }, bottomBar = {
+        Button(
+            onClick = { onSave(name, role, text) },
+            enabled = name.isNotBlank() && text.isNotBlank(),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+        ) { Text("Salva") }
+    }) { padding ->
+        Column(Modifier.padding(padding).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (agent == null) {
+                Text("Far scrivere l'agente a Claude", style = MaterialTheme.typography.titleSmall)
+                OutlinedTextField(idea, { idea = it }, Modifier.fillMaxWidth(), label = { Text("Che attività deve fare?") }, minLines = 2)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { Share.send(context, Prompt.forNewAgent(idea)) }, enabled = idea.isNotBlank()) { Text("Invia a Claude") }
+                    OutlinedButton(onClick = {
+                        val clip = (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                            .primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                        val parsed = AgentFile.parseLoose(clip)
+                        if (parsed == null || parsed.body.isBlank()) toast(context, "Negli appunti non c'è un agente nel formato giusto")
+                        else { name = parsed.fields["name"].orEmpty(); role = parsed.fields["role"].orEmpty(); text = parsed.body }
+                    }) { Text("Incolla da Claude") }
+                }
+                Text("Copia la risposta di Claude e premi «Incolla da Claude», oppure scrivi l'agente a mano qui sotto.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Nome") }, singleLine = true)
+            OutlinedTextField(role, { role = it }, Modifier.fillMaxWidth(), label = { Text("Cosa fa, in una frase") })
+            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("Istruzioni") }, minLines = 8)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ContextsScreen(store: Store, contexts: List<Ctx>, current: Ctx, onBack: () -> Unit, onChanged: () -> Unit) {
+    val context = LocalContext.current
+    var name by remember(current.slug) { mutableStateOf(current.name) }
+    var notes by remember(current.slug) { mutableStateOf(current.notes) }
+    var duplicating by remember { mutableStateOf(false) }
+    var copyName by remember { mutableStateOf("") }
+    var confirmDelete by remember { mutableStateOf(false) }
+
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) runCatching { context.contentResolver.openOutputStream(uri)!!.use { store.exportContext(current.slug, it) } }
+            .onSuccess { toast(context, "Contesto esportato") }.onFailure { toast(context, "Esportazione non riuscita") }
+    }
+    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching { context.contentResolver.openInputStream(uri)!!.use { store.importContext(it) } }
+            .onSuccess { store.setActive(it); onChanged(); toast(context, "Contesto importato") }
+            .onFailure { toast(context, it.message ?: "Importazione non riuscita") }
+    }
+
+    Scaffold(topBar = {
+        TopAppBar(title = { Text("Contesti") }, navigationIcon = { TextButton(onClick = onBack) { Text("Indietro") } })
+    }) { padding ->
+        Column(Modifier.padding(padding).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (c in contexts) ListItem(
+                headlineContent = { Text(c.name) },
+                supportingContent = { if (c.slug == current.slug) Text("Attivo, usato dal widget") },
+                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
+                modifier = Modifier.clickable { store.setActive(c.slug); onChanged() },
+            )
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Nome del contesto") }, singleLine = true)
+                OutlinedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), label = { Text("Regole del contesto, aggiunte a ogni agente") }, minLines = 4)
+                Button(onClick = { store.saveContext(current.slug, name.ifBlank { current.name }, notes); onChanged() }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Salva contesto")
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { copyName = current.name + " copia"; duplicating = true }) { Text("Duplica") }
+                    OutlinedButton(onClick = { export.launch("contesto-${current.slug}.zip") }) { Text("Esporta") }
+                    OutlinedButton(onClick = { import.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }) { Text("Importa") }
+                }
+                if (contexts.size > 1) TextButton(onClick = { confirmDelete = true }) { Text("Elimina questo contesto") }
+            }
+        }
+    }
+    if (duplicating) AlertDialog(
+        onDismissRequest = { duplicating = false },
+        title = { Text("Duplica contesto") },
+        text = { OutlinedTextField(copyName, { copyName = it }, label = { Text("Nome del nuovo contesto") }, singleLine = true) },
+        confirmButton = {
+            TextButton(enabled = copyName.isNotBlank(), onClick = {
+                duplicating = false
+                store.setActive(store.createContext(copyName, current.slug)); onChanged()
+            }) { Text("Duplica") }
+        },
+        dismissButton = { TextButton(onClick = { duplicating = false }) { Text("Annulla") } },
+    )
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text("Eliminare «${current.name}»?") },
+        text = { Text("Vengono rimossi anche tutti i suoi agenti.") },
+        confirmButton = {
+            TextButton(onClick = {
+                confirmDelete = false
+                store.deleteContext(current.slug); onChanged(); onBack()
+            }) { Text("Elimina") }
+        },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annulla") } },
+    )
+}

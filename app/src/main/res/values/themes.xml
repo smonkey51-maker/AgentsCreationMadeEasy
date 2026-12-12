@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Agenti" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/fondo</item>
+    </style>
+    <style name="Theme.Agenti.Trampolino" parent="android:Theme.Translucent.NoTitleBar" />
+</resources>
