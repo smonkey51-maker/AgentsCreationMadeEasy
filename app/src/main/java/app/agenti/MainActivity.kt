@@ -1,6 +1,6 @@
 package app.agenti
 
-import android.content.ClipboardManager
+import android.Manifest
 import android.content.Context
 import android.os.Bundle
 import android.widget.Toast
@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -65,6 +66,8 @@ private sealed interface Screen {
     data class Edit(val id: String?) : Screen
     data object Contexts : Screen
     data object Settings : Screen
+    data class FlowEdit(val id: String?) : Screen
+    data class FlowRun(val id: String) : Screen
 }
 
 @Composable
@@ -74,6 +77,7 @@ private fun App(store: Store) {
     var contexts by remember { mutableStateOf(store.contexts()) }
     var active by remember { mutableStateOf(store.activeSlug()) }
     var agents by remember { mutableStateOf(store.agents(active)) }
+    var flows by remember { mutableStateOf(store.flows(active)) }
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     var update by remember { mutableStateOf<Update?>(null) }
 
@@ -85,7 +89,7 @@ private fun App(store: Store) {
 
     // Rilegge i dati dal disco e aggiorna il widget sulla home.
     fun reload() {
-        contexts = store.contexts(); active = store.activeSlug(); agents = store.agents(active)
+        contexts = store.contexts(); active = store.activeSlug(); agents = store.agents(active); flows = store.flows(active)
         scope.launch { AgentsWidget().updateAll(context) }
     }
 
@@ -93,7 +97,9 @@ private fun App(store: Store) {
     BackHandler(screen != Screen.Home) { screen = Screen.Home }
 
     when (val s = screen) {
-        Screen.Home -> HomeScreen(current, agents, update,
+        Screen.Home -> HomeScreen(current, agents, flows, update,
+            onFlow = { screen = Screen.FlowRun(it.id) },
+            onNewFlow = { screen = Screen.FlowEdit(null) },
             onOpen = { screen = Screen.Detail(it.id) },
             onSettings = { screen = Screen.Settings },
             onNew = { screen = Screen.Edit(null) },
@@ -107,9 +113,18 @@ private fun App(store: Store) {
         }
         is Screen.Edit -> EditScreen(store, agents.firstOrNull { it.id == s.id },
             onBack = { screen = Screen.Home },
-            onSave = { name, role, text ->
-                store.saveAgent(active, s.id, name, role, text); reload(); screen = Screen.Home
+            onSave = { name, role, text, days ->
+                store.saveAgent(active, s.id, name, role, text, days); reload(); screen = Screen.Home
             })
+        is Screen.FlowEdit -> FlowEditScreen(store, active, agents, flows.firstOrNull { it.id == s.id },
+            onBack = { screen = Screen.Home }, onSaved = { reload(); screen = Screen.Home })
+        is Screen.FlowRun -> {
+            val flow = flows.firstOrNull { it.id == s.id }
+            if (flow == null) screen = Screen.Home else FlowRunScreen(store, current, agents, flow,
+                onBack = { screen = Screen.Home },
+                onEdit = { screen = Screen.FlowEdit(flow.id) },
+                onDelete = { store.deleteFlow(active, flow.id); reload(); screen = Screen.Home })
+        }
         Screen.Settings -> SettingsScreen(store, update, onFound = { update = it }, onBack = { screen = Screen.Home })
         Screen.Contexts -> ContextsScreen(store, contexts, current,
             onBack = { screen = Screen.Home },
@@ -117,11 +132,11 @@ private fun App(store: Store) {
     }
 }
 
-private fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+internal fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeScreen(ctx: Ctx, agents: List<Agent>, update: Update?, onOpen: (Agent) -> Unit, onSettings: () -> Unit, onNew: () -> Unit, onContexts: () -> Unit) {
+private fun HomeScreen(ctx: Ctx, agents: List<Agent>, flows: List<Flow>, update: Update?, onFlow: (Flow) -> Unit, onNewFlow: () -> Unit, onOpen: (Agent) -> Unit, onSettings: () -> Unit, onNew: () -> Unit, onContexts: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -152,6 +167,20 @@ private fun HomeScreen(ctx: Ctx, agents: List<Agent>, update: Update?, onOpen: (
                         modifier = Modifier.clickable { onOpen(agent) },
                     )
                 }
+                if (flows.isNotEmpty()) item {
+                    Text("Flussi", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 16.dp, top = 20.dp, end = 16.dp))
+                }
+                items(flows, key = { "flusso-" + it.id }) { flow ->
+                    ListItem(
+                        headlineContent = { Text(flow.name) },
+                        supportingContent = { Text("${flow.steps.size} passi") },
+                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
+                        modifier = Modifier.clickable { onFlow(flow) },
+                    )
+                }
+                if (agents.size >= 2) item {
+                    TextButton(onClick = onNewFlow, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Nuovo flusso") }
+                }
             }
         }
     }
@@ -165,8 +194,18 @@ private fun DetailScreen(store: Store, agent: Agent, ctx: Ctx, onBack: () -> Uni
     var confirmDelete by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
     val defaultLabel = Share.label(context, store.target())
-    val text = Prompt.forAgent(agent, ctx, request)
-    fun send() = Share.send(context, text, store.target())
+    // Memoria, documenti e agenda si leggono al momento dell'invio, così il testo è sempre aggiornato.
+    fun text() = Prompt.forAgent(agent, ctx, request, Sources.extras(context, store, ctx.slug, agent))
+    fun send() = Share.send(context, text(), store.target())
+    var memory by remember(agent.id) { mutableStateOf(store.memory(ctx.slug, agent.id)) }
+    var attachments by remember(agent.id) { mutableStateOf(store.attachments(ctx.slug, agent.id)) }
+    val pickDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val doc = runCatching { Sources.readDocument(context, uri, store.maxFile) }.getOrNull()
+            if (doc == null) toast(context, "Il file non è un testo leggibile o supera 256 KB")
+            else { store.addAttachment(ctx.slug, agent.id, doc.name, doc.text); attachments = store.attachments(ctx.slug, agent.id) }
+        }
+    }
     Scaffold(topBar = {
         TopAppBar(title = { Text(agent.name) }, navigationIcon = { TextButton(onClick = onBack) { Text("Indietro") } })
     }) { padding ->
@@ -182,9 +221,44 @@ private fun DetailScreen(store: Store, agent: Agent, ctx: Ctx, onBack: () -> Uni
                 OutlinedButton(onClick = onEdit) { Text("Modifica") }
                 OutlinedButton(onClick = { confirmDelete = true }) { Text("Elimina") }
             }
+
+            Text("Memoria", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "Note che l'agente porta con sé a ogni invio: preferenze, decisioni, cose da non rifare.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(memory, { memory = it }, Modifier.fillMaxWidth(), label = { Text("Memoria dell'agente") }, minLines = 3)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { store.saveMemory(ctx.slug, agent.id, memory); toast(context, "Memoria salvata") }) { Text("Salva memoria") }
+                OutlinedButton(onClick = {
+                    val clip = clipboardText(context).trim()
+                    if (clip.isEmpty()) toast(context, "Negli appunti non c'è testo")
+                    else { memory = (memory.trim() + "\n" + clip).trim(); store.saveMemory(ctx.slug, agent.id, memory) }
+                }) { Text("Aggiungi dagli appunti") }
+            }
+
+            Text("Documenti", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "File di testo allegati all'agente, anche da Google Drive: i Documenti Google vengono letti come testo.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            for (doc in attachments) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(doc.name, Modifier.weight(1f))
+                TextButton(onClick = { store.deleteAttachment(ctx.slug, agent.id, doc.name); attachments = store.attachments(ctx.slug, agent.id) }) { Text("Togli") }
+            }
+            OutlinedButton(onClick = { pickDocument.launch(arrayOf("text/*", "application/json", "application/vnd.google-apps.document")) }) { Text("Aggiungi documento") }
+
+            if (agent.agendaDays > 0) {
+                Text("Agenda", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    if (Sources.canReadCalendar(context)) "A ogni invio si aggiungono gli eventi dei prossimi ${agent.agendaDays} giorni."
+                    else "L'agente include l'agenda, ma manca il permesso al calendario: riattivalo da Modifica.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
-    if (picking) SendDialog(onDismiss = { picking = false }, onCopy = { picking = false; Share.copy(context, text) }, onPick = { pkg -> picking = false; Share.send(context, text, pkg) })
+    if (picking) SendDialog(onDismiss = { picking = false }, onCopy = { picking = false; Share.copy(context, text()) }, onPick = { pkg -> picking = false; Share.send(context, text(), pkg) })
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Eliminare «${agent.name}»?") },
@@ -196,14 +270,18 @@ private fun DetailScreen(store: Store, agent: Agent, ctx: Ctx, onBack: () -> Uni
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditScreen(store: Store, agent: Agent?, onBack: () -> Unit, onSave: (String, String, String) -> Unit) {
+private fun EditScreen(store: Store, agent: Agent?, onBack: () -> Unit, onSave: (String, String, String, Int) -> Unit) {
     val context = LocalContext.current
     var name by remember { mutableStateOf(agent?.name.orEmpty()) }
     var role by remember { mutableStateOf(agent?.role.orEmpty()) }
     var text by remember { mutableStateOf(agent?.instructions.orEmpty()) }
     var idea by remember { mutableStateOf("") }
     var picking by remember { mutableStateOf(false) }
+    var agenda by remember { mutableStateOf((agent?.agendaDays ?: 0) > 0) }
     val defaultLabel = Share.label(context, store.target())
+    val askCalendar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) { agenda = false; toast(context, "Senza il permesso al calendario l'agenda non si può includere") }
+    }
     Scaffold(topBar = {
         TopAppBar(
             title = { Text(if (agent == null) "Nuovo agente" else "Modifica agente") },
@@ -211,7 +289,7 @@ private fun EditScreen(store: Store, agent: Agent?, onBack: () -> Unit, onSave: 
         )
     }, bottomBar = {
         Button(
-            onClick = { onSave(name, role, text) },
+            onClick = { onSave(name, role, text, if (agenda) 7 else 0) },
             enabled = name.isNotBlank() && text.isNotBlank(),
             modifier = Modifier.fillMaxWidth().padding(16.dp),
         ) { Text("Salva") }
@@ -225,9 +303,7 @@ private fun EditScreen(store: Store, agent: Agent?, onBack: () -> Unit, onSave: 
                         Text(if (defaultLabel != null) "Invia a $defaultLabel" else "Invia a…")
                     }
                     OutlinedButton(onClick = {
-                        val clip = (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
-                            .primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
-                        val parsed = AgentFile.parseLoose(clip)
+                        val parsed = AgentFile.parseLoose(clipboardText(context))
                         if (parsed == null || parsed.body.isBlank()) toast(context, "Negli appunti non c'è un agente nel formato giusto")
                         else { name = parsed.fields["name"].orEmpty(); role = parsed.fields["role"].orEmpty(); text = parsed.body }
                     }) { Text("Incolla agente") }
@@ -238,6 +314,10 @@ private fun EditScreen(store: Store, agent: Agent?, onBack: () -> Unit, onSave: 
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Nome") }, singleLine = true)
             OutlinedTextField(role, { role = it }, Modifier.fillMaxWidth(), label = { Text("Cosa fa, in una frase") })
             OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("Istruzioni") }, minLines = 8)
+            Row(Modifier.fillMaxWidth().clickable { agenda = !agenda; if (agenda && !Sources.canReadCalendar(context)) askCalendar.launch(Manifest.permission.READ_CALENDAR) }, verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = agenda, onCheckedChange = null)
+                Text("Includi l'agenda dei prossimi 7 giorni", Modifier.padding(start = 8.dp))
+            }
         }
     }
     if (picking) SendDialog(onDismiss = { picking = false }, onCopy = { picking = false; Share.copy(context, Prompt.forNewAgent(idea)) }, onPick = { pkg -> picking = false; Share.send(context, Prompt.forNewAgent(idea), pkg) })
@@ -315,7 +395,7 @@ private fun ContextsScreen(store: Store, contexts: List<Ctx>, current: Ctx, onBa
 }
 
 @Composable
-private fun SendDialog(onDismiss: () -> Unit, onCopy: () -> Unit, onPick: (String?) -> Unit) {
+internal fun SendDialog(onDismiss: () -> Unit, onCopy: () -> Unit, onPick: (String?) -> Unit) {
     val context = LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,

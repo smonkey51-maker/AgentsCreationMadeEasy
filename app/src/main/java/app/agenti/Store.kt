@@ -8,14 +8,22 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
-data class Agent(val id: String, val name: String, val role: String, val instructions: String)
+/** `agendaDays` > 0: all'invio si aggiunge l'agenda del calendario dei prossimi giorni. */
+data class Agent(val id: String, val name: String, val role: String, val instructions: String, val agendaDays: Int = 0)
 data class Ctx(val slug: String, val name: String, val notes: String)
+data class Attachment(val name: String, val text: String)
+
+/** Una sequenza di agenti: l'uscita di ciascuno diventa l'ingresso del successivo. `steps` sono id di agenti. */
+data class Flow(val id: String, val name: String, val steps: List<String>)
 
 /**
  * Struttura su disco (nella memoria privata dell'app):
- *   contesti/<contesto>/contesto.md
- *   contesti/<contesto>/agents/<agente>.md
- * Un contesto è una cartella: duplicarla basta per replicare gli agenti altrove.
+ *   contesti/<contesto>/contesto.md          nome e regole comuni
+ *   contesti/<contesto>/agents/<agente>.md   un file per agente
+ *   contesti/<contesto>/memoria/<agente>.md  note che l'agente porta con sé
+ *   contesti/<contesto>/allegati/<agente>/  i documenti di testo allegati all'agente
+ *   contesti/<contesto>/flussi/<flusso>.md   sequenze di agenti
+ * Un contesto è una cartella: duplicarla basta per replicare tutto altrove.
  */
 class Store(private val app: Context) {
     private val root = File(app.filesDir, "contesti")
@@ -58,23 +66,83 @@ class Store(private val app: Context) {
 
     fun activeContext(): Ctx = readContext(dir(activeSlug()))
 
+    // ---- Agenti ----
+
     fun agents(slug: String): List<Agent> =
         File(dir(slug), "agents").listFiles().orEmpty()
             .filter { it.isFile && it.name.endsWith(".md") }.sortedBy { it.name }
             .mapNotNull { f ->
                 val p = AgentFile.parse(f.readText()) ?: return@mapNotNull null
-                Agent(f.name.removeSuffix(".md"), p.fields["name"] ?: f.name.removeSuffix(".md"), p.fields["role"].orEmpty(), p.body)
+                Agent(
+                    f.name.removeSuffix(".md"), p.fields["name"] ?: f.name.removeSuffix(".md"),
+                    p.fields["role"].orEmpty(), p.body, p.fields["agenda"]?.toIntOrNull() ?: 0,
+                )
             }
 
     /** Salva un agente. Con id null ne crea uno nuovo e ne ricava il nome file dal nome. */
-    fun saveAgent(slug: String, id: String?, name: String, role: String, instructions: String): Agent {
+    fun saveAgent(slug: String, id: String?, name: String, role: String, instructions: String, agendaDays: Int = 0): Agent {
         val agentsDir = File(dir(slug), "agents").also { it.mkdirs() }
         val finalId = id ?: AgentFile.slug(name, agentsDir.list().orEmpty().map { it.removeSuffix(".md") }.toSet())
-        File(agentsDir, "$finalId.md").writeText(AgentFile.render(mapOf("name" to name.trim(), "role" to role.trim()), instructions))
-        return Agent(finalId, name.trim(), role.trim(), instructions.trim())
+        val fields = linkedMapOf("name" to name.trim(), "role" to role.trim())
+        if (agendaDays > 0) fields["agenda"] = agendaDays.toString()
+        File(agentsDir, "$finalId.md").writeText(AgentFile.render(fields, instructions))
+        return Agent(finalId, name.trim(), role.trim(), instructions.trim(), agendaDays)
     }
 
-    fun deleteAgent(slug: String, id: String) { File(dir(slug), "agents/$id.md").delete() }
+    fun deleteAgent(slug: String, id: String) {
+        File(dir(slug), "agents/$id.md").delete()
+        File(dir(slug), "memoria/$id.md").delete()
+        File(dir(slug), "allegati/$id").deleteRecursively()
+    }
+
+    // ---- Memoria e documenti di un agente ----
+
+    fun memory(slug: String, id: String): String =
+        File(dir(slug), "memoria/$id.md").takeIf { it.exists() }?.readText().orEmpty()
+
+    fun saveMemory(slug: String, id: String, text: String) {
+        val f = File(dir(slug), "memoria/$id.md")
+        if (text.isBlank()) { f.delete(); return }
+        f.parentFile?.mkdirs()
+        f.writeText(text.trim() + "\n")
+    }
+
+    fun attachments(slug: String, id: String): List<Attachment> =
+        File(dir(slug), "allegati/$id").listFiles().orEmpty().filter { it.isFile }.sortedBy { it.name }
+            .map { Attachment(it.name, it.readText()) }
+
+    fun addAttachment(slug: String, id: String, name: String, text: String) {
+        val safe = name.replace(Regex("[^A-Za-z0-9._-]+"), "-").trim('-', '.').take(80).ifEmpty { "documento.txt" }
+        val f = File(dir(slug), "allegati/$id/$safe")
+        f.parentFile?.mkdirs()
+        f.writeText(text)
+    }
+
+    fun deleteAttachment(slug: String, id: String, name: String) { File(dir(slug), "allegati/$id/$name").delete() }
+
+    // ---- Flussi ----
+
+    fun flows(slug: String): List<Flow> =
+        File(dir(slug), "flussi").listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".md") }.sortedBy { it.name }
+            .mapNotNull { f ->
+                val p = AgentFile.parse(f.readText()) ?: return@mapNotNull null
+                Flow(f.name.removeSuffix(".md"), p.fields["name"] ?: f.name.removeSuffix(".md"),
+                    p.body.lines().map { it.trim() }.filter { it.isNotEmpty() })
+            }
+
+    fun saveFlow(slug: String, id: String?, name: String, steps: List<String>): Flow {
+        val d = File(dir(slug), "flussi").also { it.mkdirs() }
+        val finalId = id ?: AgentFile.slug(name, d.list().orEmpty().map { it.removeSuffix(".md") }.toSet())
+        File(d, "$finalId.md").writeText(AgentFile.render(mapOf("name" to name.trim()), steps.joinToString("\n")))
+        return Flow(finalId, name.trim(), steps)
+    }
+
+    fun deleteFlow(slug: String, id: String) { File(dir(slug), "flussi/$id.md").delete() }
+
+    // ---- Contesti ----
+
+    /** Un testo di memoria o un documento non possono superare questa dimensione. */
+    val maxFile get() = MAX_FILE
 
     fun saveContext(slug: String, name: String, notes: String) {
         File(dir(slug), "contesto.md").writeText(AgentFile.render(mapOf("name" to name.trim()), notes))
@@ -95,9 +163,8 @@ class Store(private val app: Context) {
     fun exportContext(slug: String, out: OutputStream) {
         ZipOutputStream(out).use { zip ->
             val base = dir(slug)
-            for (f in listOf(File(base, "contesto.md")) + File(base, "agents").listFiles().orEmpty().sortedBy { it.name }) {
-                if (!f.isFile) continue
-                zip.putNextEntry(ZipEntry(f.relativeTo(base).path))
+            for (f in base.walkTopDown().filter { it.isFile }.sortedBy { it.path }) {
+                zip.putNextEntry(ZipEntry(f.relativeTo(base).path.replace(File.separatorChar, '/')))
                 zip.write(f.readBytes())
                 zip.closeEntry()
             }
@@ -111,7 +178,7 @@ class Store(private val app: Context) {
             while (true) {
                 val entry = zip.nextEntry ?: break
                 if (entry.isDirectory) continue
-                require(files.size < 200) { "Troppi file" }
+                require(files.size < 400) { "Troppi file" }
                 require(ALLOWED.matches(entry.name)) { "File non previsto: ${entry.name}" }
                 val bytes = zip.readNBytes(MAX_FILE + 1)
                 require(bytes.size <= MAX_FILE) { "File troppo grande: ${entry.name}" }
@@ -127,7 +194,7 @@ class Store(private val app: Context) {
     }
 
     private companion object {
-        val ALLOWED = Regex("^(contesto\\.md|agents/[a-z0-9-]+\\.md)$")
+        val ALLOWED = Regex("^(contesto\\.md|(agents|memoria|flussi)/[a-z0-9-]+\\.md|allegati/[a-z0-9-]+/[A-Za-z0-9._-]+)$")
         const val MAX_FILE = 256 * 1024
     }
 }

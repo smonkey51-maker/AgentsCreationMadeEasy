@@ -6,15 +6,39 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 
+/** Ciò che si aggiunge al testo dell'agente oltre alle istruzioni: memoria, agenda e documenti. */
+data class Extras(val memory: String = "", val agenda: String = "", val agendaDays: Int = 0, val attachments: List<Attachment> = emptyList())
+
 object Prompt {
-    /** Testo che l'agente manda a Claude: ruolo, istruzioni, contesto e uno spazio per la richiesta. */
-    fun forAgent(agent: Agent, ctx: Ctx, request: String): String = buildString {
+    private const val MAX_MEMORY = 8_000
+    private const val MAX_DOC = 12_000
+    private const val MAX_DOCS_TOTAL = 40_000
+
+    /** Testo che l'agente manda all'AI: ruolo, istruzioni, contesto, memoria, agenda, documenti e richiesta. */
+    fun forAgent(agent: Agent, ctx: Ctx, request: String, extras: Extras = Extras()): String = buildString {
         append("Agisci come l'agente «${agent.name}»")
         if (agent.role.isNotBlank()) append(" (${agent.role})")
         append(".\n\nIstruzioni:\n${agent.instructions}\n")
         if (ctx.notes.isNotBlank()) append("\nContesto «${ctx.name}»:\n${ctx.notes}\n")
+        if (extras.memory.isNotBlank()) append("\nMemoria dell'agente (note delle volte precedenti):\n${extras.memory.takeLast(MAX_MEMORY)}\n")
+        if (extras.agenda.isNotBlank()) append("\nAgenda dei prossimi ${extras.agendaDays} giorni:\n${extras.agenda}\n")
+        if (extras.attachments.isNotEmpty()) {
+            append("\nDocumenti allegati:\n")
+            var left = MAX_DOCS_TOTAL
+            for (doc in extras.attachments) {
+                if (left <= 0) break
+                val text = doc.text.take(minOf(MAX_DOC, left))
+                left -= text.length
+                append("--- ${doc.name} ---\n$text\n")
+            }
+        }
         append("\nRichiesta:\n${request.trim()}")
     }
+
+    /** Richiesta di un passo di flusso: porta con sé il risultato del passo precedente. */
+    fun flowRequest(request: String, previousAgent: String?, previousOutput: String?): String =
+        if (previousAgent == null || previousOutput.isNullOrBlank()) request
+        else "Risultato del passo precedente («$previousAgent»):\n${previousOutput.trim()}\n\nRichiesta originale:\n${request.trim()}"
 
     /** Chiede a Claude di scrivere il file di un nuovo agente, nel formato che l'app sa importare. */
     fun forNewAgent(description: String): String = """
