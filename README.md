@@ -47,7 +47,7 @@ git tag v0.1.0 && git push origin v0.1.0
 
 In alternativa, da GitHub: Actions, APK, Run workflow, e scrivi la versione (per esempio `v0.1.0`). Il tag e la Release si creano da soli.
 
-La GitHub Action esegue i test, costruisce l'APK e lo allega alla Release. A ogni push su `main` l'APK è anche negli artefatti dell'esecuzione.
+La GitHub Action esegue i test, costruisce l'APK e lo allega alla Release. A ogni push su `main` che cambia il codice (non basta un ritocco al README) pubblica da sola una Release `build-N` con `Agenti-N.apk`, e l'app la propone all'apertura successiva. Le versioni con un nome tuo si fanno con un tag o con Run workflow.
 
 ## Sviluppo
 
