@@ -28,6 +28,8 @@ Gli APK successivi si installano sopra quello precedente, perché sono firmati c
 git tag v0.1.0 && git push origin v0.1.0
 ```
 
+In alternativa, da GitHub: Actions, APK, Run workflow, e scrivi la versione (per esempio `v0.1.0`). Il tag e la Release si creano da soli.
+
 La GitHub Action esegue i test, costruisce l'APK e lo allega alla Release. A ogni push su `main` l'APK è anche negli artefatti dell'esecuzione.
 
 ## Sviluppo
