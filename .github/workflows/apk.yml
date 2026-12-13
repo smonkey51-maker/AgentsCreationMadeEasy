@@ -41,5 +41,5 @@ jobs:
           if gh release view "$VERSIONE" >/dev/null 2>&1; then
             gh release upload "$VERSIONE" Agenti-*.apk --clobber
           else
-            gh release create "$VERSIONE" Agenti-*.apk --latest --target "$GITHUB_SHA" --title "$VERSIONE" --notes "APK firmato con la chiave fissa del progetto. Installa sopra la versione precedente senza disinstallare."
+            gh release create "$VERSIONE" Agenti-*.apk --latest --target "$GITHUB_SHA" --title "$VERSIONE" --notes "$(git log -1 --pretty=%s)"
           fi

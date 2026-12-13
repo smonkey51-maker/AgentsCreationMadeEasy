@@ -461,6 +461,7 @@ private fun SettingsScreen(store: Store, found: Update?, onFound: (Update?) -> U
                     TextButton(onClick = { secret.set(null); hasToken = false; onFound(null); status = null }) { Text("Rimuovi token") }
                 }
             }
+            if (hasToken) NovitaSection(secret.get().orEmpty())
             status?.let { Text(it) }
             if (found != null && hasToken) Button(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
                 if (!Updater.canInstall(context)) {
