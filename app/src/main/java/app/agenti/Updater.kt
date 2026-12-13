@@ -9,11 +9,15 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+
+/** Una versione pubblicata: numero di build, data e cosa è cambiato (vuoto se la release non ha note). */
+data class Novita(val build: Long, val data: String, val testo: String)
 
 data class Update(val name: String, val code: Long, val assetId: Long, val size: Long)
 
@@ -72,6 +76,28 @@ object Updater {
             }
         }
         return best
+    }
+
+    private val NOTE_GENERICHE = listOf("APK firmato", "APK di App Turni")
+
+    /** Legge l'elenco delle Release di GitHub: dalla più recente, senza bozze e senza le note generiche. */
+    fun parseNovita(json: String): List<Novita> {
+        val arr = JSONArray(json)
+        return (0 until arr.length()).mapNotNull { i ->
+            val r = arr.getJSONObject(i)
+            if (r.optBoolean("draft")) return@mapNotNull null
+            val assets = r.optJSONArray("assets")
+            val daAsset = (0 until (assets?.length() ?: 0)).mapNotNull { buildOf(assets!!.getJSONObject(it).optString("name")) }.maxOrNull()
+            val build = daAsset ?: Regex("\\d+").find(r.optString("tag_name"))?.value?.toLongOrNull() ?: return@mapNotNull null
+            val nota = r.optString("body").trim().let { b -> if (NOTE_GENERICHE.any { b.startsWith(it) }) "" else b }
+            Novita(build, r.optString("published_at").take(10), nota)
+        }.sortedByDescending { it.build }
+    }
+
+    fun novita(token: String): List<Novita> {
+        val conn = open("https://api.github.com/repos/$REPO/releases?per_page=30", token, "application/vnd.github+json")
+        if (conn.responseCode != 200) throw IOException("GitHub ${conn.responseCode}: ${detail(conn)}")
+        return parseNovita(conn.inputStream.bufferedReader().use { it.readText() })
     }
 
     fun download(token: String, update: Update, dest: File) {
