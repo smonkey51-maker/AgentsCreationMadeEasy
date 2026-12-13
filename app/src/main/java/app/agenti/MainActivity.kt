@@ -56,6 +56,8 @@ import kotlinx.coroutines.Dispatchers
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AvvisoAggiornamento.pianifica(this)
+        AvvisoAggiornamento.chiediPermesso(this)
         setContent { AgentiTheme { App(Store(applicationContext)) } }
     }
 }
