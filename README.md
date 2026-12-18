@@ -31,13 +31,9 @@ Gli APK successivi si installano sopra quello precedente, perché sono firmati c
 
 ## Aggiornare dall'app
 
-In **Impostazioni** l'app può controllare le Release di questo repo, scaricare l'APK nuovo e avviare l'installazione. Il repo è privato, quindi serve un token di GitHub:
+In **Impostazioni** l'app può controllare le Release di questo repo, scaricare l'APK nuovo e avviare l'installazione. Il repo è pubblico: non serve nessun token.
 
-1. Su GitHub: Settings, Developer settings, Fine-grained tokens, Generate new token.
-2. Accesso solo a questo repo, permesso **Contents: Read-only**.
-3. Incolla il token in Impostazioni. Resta sul telefono, cifrato con una chiave del Keystore di Android.
-
-Con il token salvato, all'apertura l'app controlla da sola e mostra «Disponibile la build N» nell'elenco. La prima volta Android chiede di consentire ad Agenti di installare app. Il numero di build è quello dell'esecuzione della Action, scritto nel nome del file (`Agenti-12.apk`): l'app scarica solo APK con numero più alto di quello installato.
+All'apertura l'app controlla da sola e mostra «Disponibile la build N» nell'elenco. La prima volta Android chiede di consentire ad Agenti di installare app. Il numero di build è quello dell'esecuzione della Action, scritto nel nome del file (`Agenti-12.apk`): l'app scarica solo APK con numero più alto di quello installato.
 
 ## Pubblicare una versione
 
