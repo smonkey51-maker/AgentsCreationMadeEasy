@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- Le versioni "ultime di tutto" sono una scelta voluta: nessun avviso sulle librerie più recenti. -->
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="NewerVersionAvailable" severity="ignore" />
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+    <!-- Le risorse inutilizzate fanno fallire il controllo. -->
+    <issue id="UnusedResources" severity="error" />
+</lint>

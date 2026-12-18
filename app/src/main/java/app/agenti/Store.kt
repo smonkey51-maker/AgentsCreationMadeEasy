@@ -180,7 +180,7 @@ class Store(private val app: Context) {
                 if (entry.isDirectory) continue
                 require(files.size < 400) { "Troppi file" }
                 require(ALLOWED.matches(entry.name)) { "File non previsto: ${entry.name}" }
-                val bytes = zip.readNBytes(MAX_FILE + 1)
+                val bytes = zip.readUpTo(MAX_FILE + 1)
                 require(bytes.size <= MAX_FILE) { "File troppo grande: ${entry.name}" }
                 files[entry.name] = bytes.toString(Charsets.UTF_8)
             }

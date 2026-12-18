@@ -8,7 +8,7 @@ data class ParsedFile(val fields: Map<String, String>, val body: String)
 object AgentFile {
     /** Legge un file con intestazione. Restituisce null se il formato non è valido. */
     fun parse(text: String): ParsedFile? {
-        val t = text.replace("\r\n", "\n").trimStart('﻿').trim()
+        val t = text.replace("\r\n", "\n").trimStart('\uFEFF').trim()
         if (!t.startsWith("---\n")) return null
         val end = t.indexOf("\n---", 3)
         if (end < 0) return null

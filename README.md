@@ -51,7 +51,7 @@ La GitHub Action esegue i test, costruisce l'APK e lo allega alla Release. A ogn
 
 ## Sviluppo
 
-Serve JDK 17 e l'Android SDK 35 (`ANDROID_HOME` o `local.properties`).
+Serve JDK 17 e l'Android SDK 37 (`ANDROID_HOME` o `local.properties`).
 
 ```
 ./gradlew testDebugUnitTest assembleDebug
