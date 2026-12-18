@@ -29,14 +29,14 @@ fun dataNovita(iso: String): String = runCatching { LocalDate.parse(iso).format(
 
 /** Elenco delle versioni pubblicate con le note, scaricato dalle Release alla prima apertura. */
 @Composable
-fun NovitaSection(token: String) {
+fun NovitaSection() {
     var aperta by remember { mutableStateOf(false) }
     var elenco by remember { mutableStateOf<List<Novita>?>(null) }
     var errore by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(aperta) {
         if (aperta && elenco == null) {
-            runCatching { withContext(Dispatchers.IO) { Updater.novita(token) } }
+            runCatching { withContext(Dispatchers.IO) { Updater.novita() } }
                 .onSuccess { elenco = it; errore = null }
                 .onFailure { errore = it.message ?: "Non riesco a leggere le versioni" }
         }

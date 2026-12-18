@@ -4,4 +4,11 @@
         <item name="android:windowBackground">@color/fondo</item>
     </style>
     <style name="Theme.Agenti.Trampolino" parent="android:Theme.Translucent.NoTitleBar" />
+
+    <!-- Avvio: segno arancio su fondo scuro, poi si passa a Theme.Agenti -->
+    <style name="Theme.Agenti.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/fondo</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.Agenti</item>
+    </style>
 </resources>
