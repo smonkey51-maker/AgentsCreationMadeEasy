@@ -44,8 +44,7 @@ object AvvisoAggiornamento {
 
     class Controllo(private val ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
         override suspend fun doWork(): Result {
-            val token = Secret(ctx, "github").get() ?: return Result.success()
-            val nuova = runCatching { Updater.check(token, Updater.installedBuild(ctx)) }.getOrNull() ?: return Result.success()
+            val nuova = runCatching { Updater.check(Updater.installedBuild(ctx)) }.getOrNull() ?: return Result.success()
             val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             if (sp.getLong("avvisata", 0) >= nuova.code) return Result.success()
             if (avvisa(nuova.code)) sp.edit().putLong("avvisata", nuova.code).apply()

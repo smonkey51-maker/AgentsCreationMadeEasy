@@ -45,7 +45,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.launch
@@ -83,10 +82,9 @@ private fun App(store: Store) {
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     var update by remember { mutableStateOf<Update?>(null) }
 
-    // Con il token salvato, all'apertura controlla in silenzio se c'è una versione nuova.
+    // All'apertura controlla in silenzio se c'è una versione nuova.
     LaunchedEffect(Unit) {
-        val token = Secret(context, "github").get() ?: return@LaunchedEffect
-        update = withContext(Dispatchers.IO) { runCatching { Updater.check(token, Updater.installedBuild(context)) }.getOrNull() }
+        update = withContext(Dispatchers.IO) { runCatching { Updater.check(Updater.installedBuild(context)) }.getOrNull() }
     }
 
     // Rilegge i dati dal disco e aggiorna il widget sulla home.
@@ -419,10 +417,7 @@ internal fun SendDialog(onDismiss: () -> Unit, onCopy: () -> Unit, onPick: (Stri
 private fun SettingsScreen(store: Store, found: Update?, onFound: (Update?) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val secret = remember { Secret(context, "github") }
     var targetPkg by remember { mutableStateOf(store.target()) }
-    var token by remember { mutableStateOf("") }
-    var hasToken by remember { mutableStateOf(secret.get() != null) }
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
 
@@ -440,30 +435,18 @@ private fun SettingsScreen(store: Store, found: Update?, onFound: (Update?) -> U
 
             Text("Aggiornamenti", style = MaterialTheme.typography.titleSmall)
             Text("Versione installata ${Updater.installedName(context)}, build ${Updater.installedBuild(context)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (!hasToken) {
-                Text(
-                    "Il repo è privato: incolla un token di GitHub con sola lettura dei contenuti (Contents: Read-only) per ${Updater.REPO}. Resta sul telefono, cifrato.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedTextField(token, { token = it }, Modifier.fillMaxWidth(), label = { Text("Token GitHub") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-                Button(enabled = token.isNotBlank(), onClick = { secret.set(token); token = ""; hasToken = true; status = null }) { Text("Salva token") }
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(enabled = !busy, onClick = {
-                        scope.launch {
-                            busy = true; status = "Controllo in corso…"
-                            val r = withContext(Dispatchers.IO) { runCatching { Updater.check(secret.get().orEmpty(), Updater.installedBuild(context)) } }
-                            busy = false
-                            r.onSuccess { onFound(it); status = if (it == null) "Hai già l'ultima versione." else "Disponibile la build ${it.code}." }
-                                .onFailure { status = it.message ?: "Controllo non riuscito" }
-                        }
-                    }) { Text("Controlla aggiornamenti") }
-                    TextButton(onClick = { secret.set(null); hasToken = false; onFound(null); status = null }) { Text("Rimuovi token") }
+            OutlinedButton(enabled = !busy, onClick = {
+                scope.launch {
+                    busy = true; status = "Controllo in corso…"
+                    val r = withContext(Dispatchers.IO) { runCatching { Updater.check(Updater.installedBuild(context)) } }
+                    busy = false
+                    r.onSuccess { onFound(it); status = if (it == null) "Hai già l'ultima versione." else "Disponibile la build ${it.code}." }
+                        .onFailure { status = it.message ?: "Controllo non riuscito" }
                 }
-            }
-            if (hasToken) NovitaSection(secret.get().orEmpty())
+            }) { Text("Controlla aggiornamenti") }
+            NovitaSection()
             status?.let { Text(it) }
-            if (found != null && hasToken) Button(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
+            if (found != null) Button(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
                 if (!Updater.canInstall(context)) {
                     status = "Consenti ad Agenti di installare app, poi torna qui e riprova."
                     Updater.askInstallPermission(context)
@@ -472,7 +455,7 @@ private fun SettingsScreen(store: Store, found: Update?, onFound: (Update?) -> U
                 scope.launch {
                     busy = true; status = "Download in corso…"
                     val file = File(context.cacheDir, "aggiornamento/${found.name}")
-                    val r = withContext(Dispatchers.IO) { runCatching { Updater.download(secret.get().orEmpty(), found, file); Updater.install(context, file) } }
+                    val r = withContext(Dispatchers.IO) { runCatching { Updater.download(found, file); Updater.install(context, file) } }
                     busy = false
                     status = r.exceptionOrNull()?.let { it.message ?: "Aggiornamento non riuscito" } ?: "Conferma l'installazione quando Android lo chiede."
                 }

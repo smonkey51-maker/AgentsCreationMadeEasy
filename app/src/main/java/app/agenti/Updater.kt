@@ -24,7 +24,7 @@ data class Update(val name: String, val code: Long, val assetId: Long, val size:
 /**
  * Aggiornamento dall'app: cerca nell'ultima Release del repo un APK con numero di build più alto
  * di quello installato, lo scarica e lo passa all'installatore di Android.
- * Il repo è privato: serve un token di GitHub con sola lettura dei contenuti.
+ * Il repo è pubblico: non serve nessun token.
  */
 object Updater {
     const val REPO = "smonkey51-maker/AgentsCreationMadeEasy"
@@ -39,32 +39,27 @@ object Updater {
     fun installedName(context: Context): String =
         context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
 
-    private fun open(url: String, token: String?, accept: String): HttpURLConnection =
+    private fun open(url: String, accept: String): HttpURLConnection =
         (URL(url).openConnection() as HttpURLConnection).apply {
             instanceFollowRedirects = false
             connectTimeout = 15_000
             readTimeout = 60_000
             setRequestProperty("Accept", accept)
-            if (token != null) {
-                setRequestProperty("Authorization", "Bearer ${token.trim()}")
-                setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-            }
         }
 
-    /** Il messaggio con cui GitHub spiega il rifiuto, per capire cosa non va nel token. */
+    /** Il messaggio con cui GitHub spiega il rifiuto, per capire cosa non va. */
     private fun detail(conn: HttpURLConnection): String =
         runCatching {
             JSONObject(conn.errorStream.bufferedReader().use { it.readText() }).optString("message")
         }.getOrDefault("").ifBlank { "nessun dettaglio" }
 
     /** Restituisce l'aggiornamento disponibile, o null se l'app è già l'ultima versione. */
-    fun check(token: String, installed: Long): Update? {
-        val conn = open("https://api.github.com/repos/$REPO/releases/latest", token, "application/vnd.github+json")
+    fun check(installed: Long): Update? {
+        val conn = open("https://api.github.com/repos/$REPO/releases/latest", "application/vnd.github+json")
         when (conn.responseCode) {
             200 -> Unit
-            401, 403 -> throw IOException("Token non valido o scaduto (GitHub ${conn.responseCode}: ${detail(conn)})")
-            404 -> throw IOException("GitHub 404: ${detail(conn)}. Nessuna release, oppure il token non vede il repo")
-            else -> throw IOException("GitHub ${conn.responseCode}: ${detail(conn)}")
+            404 -> throw IOException("Nessuna versione pubblicata (GitHub 404)")
+                        else -> throw IOException("GitHub ${conn.responseCode}: ${detail(conn)}")
         }
         val assets = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).getJSONArray("assets")
         var best: Update? = null
@@ -94,18 +89,18 @@ object Updater {
         }.sortedByDescending { it.build }
     }
 
-    fun novita(token: String): List<Novita> {
-        val conn = open("https://api.github.com/repos/$REPO/releases?per_page=30", token, "application/vnd.github+json")
+    fun novita(): List<Novita> {
+        val conn = open("https://api.github.com/repos/$REPO/releases?per_page=30", "application/vnd.github+json")
         if (conn.responseCode != 200) throw IOException("GitHub ${conn.responseCode}: ${detail(conn)}")
         return parseNovita(conn.inputStream.bufferedReader().use { it.readText() })
     }
 
-    fun download(token: String, update: Update, dest: File) {
-        var conn = open("https://api.github.com/repos/$REPO/releases/assets/${update.assetId}", token, "application/octet-stream")
-        // GitHub rimanda a un indirizzo firmato: lì il token non va inviato.
+    fun download(update: Update, dest: File) {
+        var conn = open("https://api.github.com/repos/$REPO/releases/assets/${update.assetId}", "application/octet-stream")
+        // GitHub rimanda a un indirizzo firmato.
         if (conn.responseCode in 301..303 || conn.responseCode == 307) {
             val target = conn.getHeaderField("Location") ?: throw IOException("Download non disponibile")
-            conn = open(target, null, "application/octet-stream")
+            conn = open(target, "application/octet-stream")
         }
         if (conn.responseCode != 200) throw IOException("Download non riuscito (${conn.responseCode})")
         dest.parentFile?.mkdirs()
