@@ -34,7 +34,7 @@ object Updater {
         Regex("-(\\d+)\\.apk$").find(assetName)?.groupValues?.get(1)?.toLongOrNull()
 
     fun installedBuild(context: Context): Long =
-        context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
+        context.packageManager.getPackageInfo(context.packageName, 0).let { if (android.os.Build.VERSION.SDK_INT >= 28) it.longVersionCode else @Suppress("DEPRECATION") it.versionCode.toLong() }
 
     fun installedName(context: Context): String =
         context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()

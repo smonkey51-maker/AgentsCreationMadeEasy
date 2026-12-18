@@ -69,11 +69,25 @@ object Sources {
         val virtual = resolver.getType(uri)?.startsWith("application/vnd.google-apps") == true
         val bytes = if (virtual) {
             if (!name.endsWith(".txt")) name += ".txt"
-            resolver.openTypedAssetFileDescriptor(uri, "text/plain", null)?.createInputStream()?.use { it.readNBytes(maxBytes + 1) }
-        } else resolver.openInputStream(uri)?.use { it.readNBytes(maxBytes + 1) }
+            resolver.openTypedAssetFileDescriptor(uri, "text/plain", null)?.createInputStream()?.use { it.readUpTo(maxBytes + 1) }
+        } else resolver.openInputStream(uri)?.use { it.readUpTo(maxBytes + 1) }
         if (bytes == null || bytes.size > maxBytes || bytes.any { it == 0.toByte() }) return null
         return Attachment(name, bytes.toString(Charsets.UTF_8))
     }
 
     private const val MAX_EVENTS = 60
+}
+
+/** Legge al massimo [limit] byte (readNBytes esiste solo da Android 13). */
+fun java.io.InputStream.readUpTo(limit: Int): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    val buf = ByteArray(8192)
+    var left = limit
+    while (left > 0) {
+        val n = read(buf, 0, minOf(buf.size, left))
+        if (n < 0) break
+        out.write(buf, 0, n)
+        left -= n
+    }
+    return out.toByteArray()
 }
