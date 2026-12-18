@@ -61,6 +61,8 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
     implementation(libs.work.runtime)
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
     testImplementation(libs.junit)

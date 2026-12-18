@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -17,6 +18,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Surface
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -54,8 +63,10 @@ import kotlinx.coroutines.Dispatchers
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         AvvisoAggiornamento.pianifica(this)
+        Scorciatoie.aggiorna(this)
         AvvisoAggiornamento.chiediPermesso(this)
         setContent { AgentiTheme { App(Store(applicationContext)) } }
     }
@@ -91,6 +102,7 @@ private fun App(store: Store) {
     fun reload() {
         contexts = store.contexts(); active = store.activeSlug(); agents = store.agents(active); flows = store.flows(active)
         scope.launch { AgentsWidget().updateAll(context) }
+        Scorciatoie.aggiorna(context)
     }
 
     val current = contexts.firstOrNull { it.slug == active } ?: contexts.first()
@@ -134,53 +146,79 @@ private fun App(store: Store) {
 
 internal fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HomeScreen(ctx: Ctx, agents: List<Agent>, flows: List<Flow>, update: Update?, onFlow: (Flow) -> Unit, onNewFlow: () -> Unit, onOpen: (Agent) -> Unit, onSettings: () -> Unit, onNew: () -> Unit, onContexts: () -> Unit) {
+    val tocco = LocalHapticFeedback.current
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(ctx.name) },
-                actions = {
-                    TextButton(onClick = onContexts) { Text("Contesti") }
-                    TextButton(onClick = onSettings) { Text("Impostazioni") }
-                },
-            )
-        },
         bottomBar = {
-            Button(onClick = onNew, modifier = Modifier.fillMaxWidth().padding(16.dp)) { Text("Nuovo agente") }
+            Button(
+                onClick = { tocco.performHapticFeedback(HapticFeedbackType.ContextClick); onNew() },
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).heightIn(min = 56.dp),
+            ) { Text("Nuovo agente", style = MaterialTheme.typography.titleMedium) }
         },
     ) { padding ->
-        if (agents.isEmpty()) {
-            Text("Nessun agente in questo contesto.", Modifier.padding(padding).padding(16.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-            LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(vertical = 8.dp)) {
-                if (update != null) item {
-                    TextButton(onClick = onSettings, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Disponibile la build ${update.code}: aggiorna") }
+        LazyColumn(
+            Modifier.padding(padding),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Row(Modifier.fillMaxWidth().statusBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(ctx.name, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (agents.size == 1) "1 agente" else "${agents.size} agenti",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    TextButton(onClick = onContexts) { Text("Contesti") }
+                    TextButton(onClick = onSettings) { Text("Impostazioni") }
                 }
-                items(agents, key = { it.id }) { agent ->
-                    ListItem(
-                        headlineContent = { Text(agent.name) },
-                        supportingContent = { if (agent.role.isNotBlank()) Text(agent.role) },
-                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
-                        modifier = Modifier.clickable { onOpen(agent) },
-                    )
+            }
+            if (update != null) item {
+                Surface(onClick = onSettings, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
+                    Text("Disponibile la build ${update.code}: aggiorna", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
                 }
-                if (flows.isNotEmpty()) item {
-                    Text("Flussi", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 16.dp, top = 20.dp, end = 16.dp))
+            }
+            if (agents.isEmpty()) item {
+                Text("Nessun agente in questo contesto.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            itemsIndexed(agents, key = { _, a -> a.id }) { i, agent ->
+                Surface(
+                    onClick = { tocco.performHapticFeedback(HapticFeedbackType.ContextClick); onOpen(agent) },
+                    shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth().entra(i).animateItem(),
+                ) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Avatar(agent.name)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(agent.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            if (agent.role.isNotBlank()) Text(agent.role, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                        }
+                        Text("›", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
-                items(flows, key = { "flusso-" + it.id }) { flow ->
-                    ListItem(
-                        headlineContent = { Text(flow.name) },
-                        supportingContent = { Text("${flow.steps.size} passi") },
-                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
-                        modifier = Modifier.clickable { onFlow(flow) },
-                    )
+            }
+            if (flows.isNotEmpty()) item {
+                Text("Flussi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
+            }
+            itemsIndexed(flows, key = { _, f -> "flusso-" + f.id }) { i, flow ->
+                Surface(
+                    onClick = { tocco.performHapticFeedback(HapticFeedbackType.ContextClick); onFlow(flow) },
+                    shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth().entra(agents.size + i).animateItem(),
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(flow.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text("${flow.steps.size} passi", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        PercorsoFlusso(flow.steps.size)
+                    }
                 }
-                if (agents.size >= 2) item {
-                    TextButton(onClick = onNewFlow, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Nuovo flusso") }
-                }
+            }
+            if (agents.size >= 2) item {
+                TextButton(onClick = onNewFlow) { Text("Nuovo flusso") }
             }
         }
     }
@@ -196,7 +234,8 @@ private fun DetailScreen(store: Store, agent: Agent, ctx: Ctx, onBack: () -> Uni
     val defaultLabel = Share.label(context, store.target())
     // Memoria, documenti e agenda si leggono al momento dell'invio, così il testo è sempre aggiornato.
     fun text() = Prompt.forAgent(agent, ctx, request, Sources.extras(context, store, ctx.slug, agent))
-    fun send() = Share.send(context, text(), store.target())
+    val tocco = LocalHapticFeedback.current
+    fun send() { tocco.performHapticFeedback(HapticFeedbackType.LongPress); Share.send(context, text(), store.target()) }
     var memory by remember(agent.id) { mutableStateOf(store.memory(ctx.slug, agent.id)) }
     var attachments by remember(agent.id) { mutableStateOf(store.attachments(ctx.slug, agent.id)) }
     val pickDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -213,8 +252,8 @@ private fun DetailScreen(store: Store, agent: Agent, ctx: Ctx, onBack: () -> Uni
             if (agent.role.isNotBlank()) Text(agent.role, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(agent.instructions)
             OutlinedTextField(request, { request = it }, Modifier.fillMaxWidth(), label = { Text("Richiesta (facoltativa)") }, minLines = 3)
-            Button(onClick = { if (defaultLabel != null) send() else picking = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (defaultLabel != null) "Invia a $defaultLabel" else "Invia a…")
+            Button(onClick = { if (defaultLabel != null) send() else picking = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Text(if (defaultLabel != null) "Invia a $defaultLabel" else "Invia a…", style = MaterialTheme.typography.titleMedium)
             }
             if (defaultLabel != null) TextButton(onClick = { picking = true }) { Text("Scegli un'altra app") }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
