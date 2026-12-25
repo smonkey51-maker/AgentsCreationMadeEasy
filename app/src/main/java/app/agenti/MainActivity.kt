@@ -98,6 +98,8 @@ private fun App(store: Store) {
         update = withContext(Dispatchers.IO) { runCatching { Updater.check(Updater.installedBuild(context)) }.getOrNull() }
     }
 
+    update?.let { AggiornamentoAutomatico(it) }
+
     // Rilegge i dati dal disco e aggiorna il widget sulla home.
     fun reload() {
         contexts = store.contexts(); active = store.activeSlug(); agents = store.agents(active); flows = store.flows(active)
