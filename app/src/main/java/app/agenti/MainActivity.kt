@@ -1,5 +1,11 @@
 package app.agenti
 
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedContent
 import android.Manifest
 import android.content.Context
 import android.os.Bundle
@@ -110,7 +116,12 @@ private fun App(store: Store) {
     val current = contexts.firstOrNull { it.slug == active } ?: contexts.first()
     BackHandler(screen != Screen.Home) { screen = Screen.Home }
 
-    when (val s = screen) {
+    // La schermata nuova arriva in dissolvenza, salendo di poco.
+    AnimatedContent(
+        screen,
+        transitionSpec = { (fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 24 }) togetherWith fadeOut(tween(90)) },
+        label = "schermata",
+    ) { s -> when (s) {
         Screen.Home -> HomeScreen(current, agents, flows, update,
             onFlow = { screen = Screen.FlowRun(it.id) },
             onNewFlow = { screen = Screen.FlowEdit(null) },
@@ -143,7 +154,7 @@ private fun App(store: Store) {
         Screen.Contexts -> ContextsScreen(store, contexts, current,
             onBack = { screen = Screen.Home },
             onChanged = { reload() })
-    }
+    } }
 }
 
 internal fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
@@ -189,7 +200,7 @@ private fun HomeScreen(ctx: Ctx, agents: List<Agent>, flows: List<Flow>, update:
                 Surface(
                     onClick = { tocco.performHapticFeedback(HapticFeedbackType.ContextClick); onOpen(agent) },
                     shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth().entra(i).animateItem(),
+                    modifier = Modifier.fillMaxWidth().entra(i).animateItem().rimbalzo(),
                 ) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Avatar(agent.name)
@@ -208,7 +219,7 @@ private fun HomeScreen(ctx: Ctx, agents: List<Agent>, flows: List<Flow>, update:
                 Surface(
                     onClick = { tocco.performHapticFeedback(HapticFeedbackType.ContextClick); onFlow(flow) },
                     shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth().entra(agents.size + i).animateItem(),
+                    modifier = Modifier.fillMaxWidth().entra(agents.size + i).animateItem().rimbalzo(),
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
