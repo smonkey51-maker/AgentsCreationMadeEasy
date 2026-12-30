@@ -199,7 +199,7 @@ private fun HomeScreen(ctx: Ctx, agents: List<Agent>, flows: List<Flow>, update:
             itemsIndexed(agents, key = { _, a -> a.id }) { i, agent ->
                 Surface(
                     onClick = { tocco.performHapticFeedback(HapticFeedbackType.ContextClick); onOpen(agent) },
-                    shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow, border = bordoScheda(),
                     modifier = Modifier.fillMaxWidth().entra(i).animateItem().rimbalzo(),
                 ) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -218,7 +218,7 @@ private fun HomeScreen(ctx: Ctx, agents: List<Agent>, flows: List<Flow>, update:
             itemsIndexed(flows, key = { _, f -> "flusso-" + f.id }) { i, flow ->
                 Surface(
                     onClick = { tocco.performHapticFeedback(HapticFeedbackType.ContextClick); onFlow(flow) },
-                    shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow, border = bordoScheda(),
                     modifier = Modifier.fillMaxWidth().entra(agents.size + i).animateItem().rimbalzo(),
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

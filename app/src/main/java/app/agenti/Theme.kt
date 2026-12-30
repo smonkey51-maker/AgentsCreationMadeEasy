@@ -1,5 +1,6 @@
 package app.agenti
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -10,17 +11,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-// Arancio su neri caldi di notte, avorio di giorno; le schede usano i livelli di superficie.
+// Di notte fondo nero, schede antracite e pulsanti bianchi, come nelle altre app; di giorno avorio e arancio.
 private val Dark = darkColorScheme(
-    background = Color(0xFF171716), onBackground = Color(0xFFECEAE5),
-    surface = Color(0xFF171716), onSurface = Color(0xFFECEAE5),
-    surfaceVariant = Color(0xFF2A2927), onSurfaceVariant = Color(0xFFB0ACA4),
-    surfaceContainerLowest = Color(0xFF121211), surfaceContainerLow = Color(0xFF1E1D1B),
-    surfaceContainer = Color(0xFF242321), surfaceContainerHigh = Color(0xFF2E2C29), surfaceContainerHighest = Color(0xFF393734),
-    primary = Color(0xFFE8743B), onPrimary = Color(0xFF1A0F08),
-    primaryContainer = Color(0xFF5A2E14), onPrimaryContainer = Color(0xFFFFDCC9),
-    secondaryContainer = Color(0xFF3B322C), onSecondaryContainer = Color(0xFFEDE0D8),
-    outline = Color(0xFF8A867F), outlineVariant = Color(0xFF433F3A), error = Color(0xFFFF8A7A),
+    background = Color(0xFF000000), onBackground = Color(0xFFF2F3F5),
+    surface = Color(0xFF000000), onSurface = Color(0xFFF2F3F5),
+    surfaceVariant = Color(0xFF24262D), onSurfaceVariant = Color(0xFFA8ACB6),
+    surfaceContainerLowest = Color(0xFF000000), surfaceContainerLow = Color(0xFF141519),
+    surfaceContainer = Color(0xFF17181C), surfaceContainerHigh = Color(0xFF1A1B20), surfaceContainerHighest = Color(0xFF24262D),
+    primary = Color(0xFFF2F3F5), onPrimary = Color(0xFF101114),
+    primaryContainer = Color(0xFF8C3D12), onPrimaryContainer = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFF2B2D34), onSecondaryContainer = Color(0xFFE6E8EE),
+    tertiary = Color(0xFFE8743B),
+    outline = Color(0xFF8A8F99), outlineVariant = Color(0xFF34363E), error = Color(0xFFFF8A7A),
 )
 
 private val Light = lightColorScheme(
@@ -37,11 +39,15 @@ private val Light = lightColorScheme(
 
 /** Angoli morbidi su tutto: campi di testo, schede, finestre. */
 private val Forme = Shapes(
-    extraSmall = RoundedCornerShape(14.dp), small = RoundedCornerShape(16.dp),
-    medium = RoundedCornerShape(20.dp), large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(28.dp),
+    extraSmall = RoundedCornerShape(20.dp), small = RoundedCornerShape(20.dp),
+    medium = RoundedCornerShape(28.dp), large = RoundedCornerShape(28.dp), extraLarge = RoundedCornerShape(32.dp),
 )
 
 @Composable
 fun AgentiTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, shapes = Forme, content = content)
 }
+
+/** Il filo di bordo che stacca le schede dal fondo. */
+@Composable
+fun bordoScheda() = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
