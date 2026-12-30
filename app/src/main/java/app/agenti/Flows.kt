@@ -18,7 +18,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,10 +35,7 @@ internal fun FlowEditScreen(store: Store, slug: String, agents: List<Agent>, flo
     var steps by remember { mutableStateOf(flow?.steps.orEmpty().filter { id -> agents.any { it.id == id } }) }
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(if (flow == null) "Nuovo flusso" else "Modifica flusso") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("Indietro") } },
-            )
+            Testata(if (flow == null) "Nuovo flusso" else "Modifica flusso", onBack)
         },
         bottomBar = {
             Button(
@@ -89,7 +85,7 @@ internal fun FlowRunScreen(store: Store, ctx: Ctx, agents: List<Agent>, flow: Fl
     }
 
     Scaffold(topBar = {
-        TopAppBar(title = { Text(flow.name) }, navigationIcon = { TextButton(onClick = onBack) { Text("Indietro") } })
+        Testata(flow.name, onBack)
     }) { padding ->
         Column(Modifier.padding(padding).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (steps.size < 2) {

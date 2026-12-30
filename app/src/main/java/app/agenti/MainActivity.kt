@@ -7,6 +7,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedContent
 import android.Manifest
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.Icon
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.foundation.shape.CircleShape
 import android.content.Context
 import android.os.Bundle
 import android.widget.Toast
@@ -49,7 +54,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -122,7 +126,7 @@ private fun App(store: Store) {
         transitionSpec = { (fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 24 }) togetherWith fadeOut(tween(90)) },
         label = "schermata",
     ) { s -> when (s) {
-        Screen.Home -> HomeScreen(current, agents, flows, update,
+        Screen.Home -> HomeScreen(store, current, agents, flows, update,
             onFlow = { screen = Screen.FlowRun(it.id) },
             onNewFlow = { screen = Screen.FlowEdit(null) },
             onOpen = { screen = Screen.Detail(it.id) },
@@ -160,32 +164,37 @@ private fun App(store: Store) {
 internal fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 
 @Composable
-private fun HomeScreen(ctx: Ctx, agents: List<Agent>, flows: List<Flow>, update: Update?, onFlow: (Flow) -> Unit, onNewFlow: () -> Unit, onOpen: (Agent) -> Unit, onSettings: () -> Unit, onNew: () -> Unit, onContexts: () -> Unit) {
+private fun HomeScreen(store: Store, ctx: Ctx, agents: List<Agent>, flows: List<Flow>, update: Update?, onFlow: (Flow) -> Unit, onNewFlow: () -> Unit, onOpen: (Agent) -> Unit, onSettings: () -> Unit, onNew: () -> Unit, onContexts: () -> Unit) {
     val tocco = LocalHapticFeedback.current
+    val piuUsato = agents.maxByOrNull { store.usi(ctx.slug, it.id) }?.takeIf { store.usi(ctx.slug, it.id) > 0 }
     Scaffold(
-        bottomBar = {
-            Button(
+        floatingActionButton = {
+            FloatingActionButton(
                 onClick = { tocco.performHapticFeedback(HapticFeedbackType.ContextClick); onNew() },
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).heightIn(min = 56.dp),
-            ) { Text("Nuovo agente", style = MaterialTheme.typography.titleMedium) }
+                shape = CircleShape,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ) { Icon(painterResource(R.drawable.ic_piu), "Nuovo agente") }
         },
     ) { padding ->
         LazyColumn(
             Modifier.padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Row(Modifier.fillMaxWidth().statusBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(ctx.name, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-                        Text(
-                            if (agents.size == 1) "1 agente" else "${agents.size} agenti",
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    TextButton(onClick = onContexts) { Text("Contesti") }
-                    TextButton(onClick = onSettings) { Text("Impostazioni") }
+                Testata(
+                    "Agenti", modifier = Modifier.statusBarsPadding(),
+                    sotto = ctx.name + " · " + if (agents.size == 1) "1 agente" else "${agents.size} agenti",
+                    sinistra = { TastoTondo(R.drawable.ic_persone, "Contesti", onContexts) },
+                    destra = { TastoTondo(R.drawable.ic_impostazioni, "Impostazioni", onSettings) },
+                )
+            }
+            if (piuUsato != null) item {
+                Eroe(Modifier.clickable { onOpen(piuUsato) }.rimbalzo()) {
+                    Text("Usato più spesso", color = Color(0xFFFFE0CC), style = MaterialTheme.typography.labelLarge)
+                    Text(piuUsato.name, color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
+                    if (piuUsato.role.isNotBlank()) Text(piuUsato.role, color = Color(0xFFFFF0E6), maxLines = 2)
                 }
             }
             if (update != null) item {
@@ -248,7 +257,7 @@ private fun DetailScreen(store: Store, agent: Agent, ctx: Ctx, onBack: () -> Uni
     // Memoria, documenti e agenda si leggono al momento dell'invio, così il testo è sempre aggiornato.
     fun text() = Prompt.forAgent(agent, ctx, request, Sources.extras(context, store, ctx.slug, agent))
     val tocco = LocalHapticFeedback.current
-    fun send() { tocco.performHapticFeedback(HapticFeedbackType.LongPress); Share.send(context, text(), store.target()) }
+    fun send() { tocco.performHapticFeedback(HapticFeedbackType.LongPress); store.usato(ctx.slug, agent.id); Share.send(context, text(), store.target()) }
     var memory by remember(agent.id) { mutableStateOf(store.memory(ctx.slug, agent.id)) }
     var attachments by remember(agent.id) { mutableStateOf(store.attachments(ctx.slug, agent.id)) }
     val pickDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -259,11 +268,17 @@ private fun DetailScreen(store: Store, agent: Agent, ctx: Ctx, onBack: () -> Uni
         }
     }
     Scaffold(topBar = {
-        TopAppBar(title = { Text(agent.name) }, navigationIcon = { TextButton(onClick = onBack) { Text("Indietro") } })
+        Testata(agent.name, onBack)
     }) { padding ->
         Column(Modifier.padding(padding).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (agent.role.isNotBlank()) Text(agent.role, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(agent.instructions)
+            if (agent.role.isNotBlank()) Eroe {
+                Text("Cosa fa", color = Color(0xFFFFE0CC), style = MaterialTheme.typography.labelLarge)
+                Text(agent.role, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            }
+            Surface(
+                shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = bordoScheda(), modifier = Modifier.fillMaxWidth(),
+            ) { Text(agent.instructions, Modifier.padding(16.dp)) }
             OutlinedTextField(request, { request = it }, Modifier.fillMaxWidth(), label = { Text("Richiesta (facoltativa)") }, minLines = 3)
             Button(onClick = { if (defaultLabel != null) send() else picking = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Text(if (defaultLabel != null) "Invia a $defaultLabel" else "Invia a…", style = MaterialTheme.typography.titleMedium)
@@ -310,7 +325,7 @@ private fun DetailScreen(store: Store, agent: Agent, ctx: Ctx, onBack: () -> Uni
             }
         }
     }
-    if (picking) SendDialog(onDismiss = { picking = false }, onCopy = { picking = false; Share.copy(context, text()) }, onPick = { pkg -> picking = false; Share.send(context, text(), pkg) })
+    if (picking) SendDialog(onDismiss = { picking = false }, onCopy = { picking = false; Share.copy(context, text()) }, onPick = { pkg -> picking = false; store.usato(ctx.slug, agent.id); Share.send(context, text(), pkg) })
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Eliminare «${agent.name}»?") },
@@ -335,10 +350,7 @@ private fun EditScreen(store: Store, agent: Agent?, onBack: () -> Unit, onSave: 
         if (!granted) { agenda = false; toast(context, "Senza il permesso al calendario l'agenda non si può includere") }
     }
     Scaffold(topBar = {
-        TopAppBar(
-            title = { Text(if (agent == null) "Nuovo agente" else "Modifica agente") },
-            navigationIcon = { TextButton(onClick = onBack) { Text("Indietro") } },
-        )
+        Testata(if (agent == null) "Nuovo agente" else "Modifica agente", onBack)
     }, bottomBar = {
         Button(
             onClick = { onSave(name, role, text, if (agenda) 7 else 0) },
@@ -396,7 +408,7 @@ private fun ContextsScreen(store: Store, contexts: List<Ctx>, current: Ctx, onBa
     }
 
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Contesti") }, navigationIcon = { TextButton(onClick = onBack) { Text("Indietro") } })
+        Testata("Contesti", onBack)
     }) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (c in contexts) ListItem(
@@ -474,7 +486,7 @@ private fun SettingsScreen(store: Store, found: Update?, onFound: (Update?) -> U
     var busy by remember { mutableStateOf(false) }
 
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Impostazioni") }, navigationIcon = { TextButton(onClick = onBack) { Text("Indietro") } })
+        Testata("Impostazioni", onBack)
     }) { padding ->
         Column(Modifier.padding(padding).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("App a cui inviare gli agenti", style = MaterialTheme.typography.titleSmall)

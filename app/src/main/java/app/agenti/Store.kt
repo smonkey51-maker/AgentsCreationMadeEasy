@@ -60,6 +60,10 @@ class Store(private val app: Context) {
     fun setActive(slug: String) { prefs.edit().putString("active", slug).apply() }
 
     /** App AI predefinita per l'invio (nome del pacchetto), o null per scegliere ogni volta. */
+    /** Quante volte è stato inviato un agente, per mettere in evidenza il più usato. */
+    fun usi(slug: String, id: String): Int = prefs.getInt("usi:$slug:$id", 0)
+    fun usato(slug: String, id: String) { prefs.edit().putInt("usi:$slug:$id", usi(slug, id) + 1).apply() }
+
     fun target(): String? = prefs.getString("target", null)
 
     fun setTarget(pkg: String?) { prefs.edit().putString("target", pkg).apply() }

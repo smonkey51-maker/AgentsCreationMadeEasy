@@ -12,7 +12,10 @@ class ShareActivity : Activity() {
         val ctx = store.activeContext()
         val agent = store.agents(ctx.slug).firstOrNull { it.id == intent.getStringExtra(AGENT_ID) }
         if (agent == null) Toast.makeText(this, "Agente non trovato", Toast.LENGTH_SHORT).show()
-        else Share.send(this, Prompt.forAgent(agent, ctx, "", Sources.extras(this, store, ctx.slug, agent)), store.target())
+        else {
+            store.usato(ctx.slug, agent.id)
+            Share.send(this, Prompt.forAgent(agent, ctx, "", Sources.extras(this, store, ctx.slug, agent)), store.target())
+        }
         finish()
     }
 
