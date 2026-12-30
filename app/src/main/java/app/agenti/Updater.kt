@@ -119,7 +119,10 @@ object Updater {
 
     fun install(context: Context, apk: File) {
         val installer = context.packageManager.packageInstaller
-        val id = installer.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        // Da Android 12 l'aggiornamento di un'app installata da sé stessa può non chiedere conferma.
+        if (android.os.Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+        val id = installer.createSession(params)
         installer.openSession(id).use { session ->
             apk.inputStream().use { input ->
                 session.openWrite("aggiornamento.apk", 0, apk.length()).use { out ->
@@ -143,7 +146,11 @@ class InstallReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val confirm = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
                 else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_INTENT)
-                confirm?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                confirm?.let {
+                    it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    // Da chiusa l'app non può aprire finestre.
+                    if (Sottofondo.inPrimoPiano()) context.startActivity(it) else Sottofondo.chiediConferma(context, it)
+                }
             }
             PackageInstaller.STATUS_SUCCESS -> Unit
             else -> Toast.makeText(

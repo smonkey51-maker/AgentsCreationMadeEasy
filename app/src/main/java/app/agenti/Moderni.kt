@@ -16,7 +16,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -24,15 +23,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
-/** Ingresso a cascata: ogni elemento sale e appare con un piccolo ritardo in più del precedente. */
+/** La cascata si vede una volta per avvio: tornando a una schermata le schede sono già al loro posto. */
+private var giaEntrate = false
+
+/** La scheda arriva salendo, in meno di 300 ms; il valore si legge solo nel disegno, senza ricomporre. */
 @Composable
 fun Modifier.entra(indice: Int): Modifier {
-    val p = remember { Animatable(0f) }
+    val p = remember { Animatable(if (giaEntrate) 1f else 0f) }
     LaunchedEffect(Unit) {
-        delay(minOf(indice, 10) * 55L)
-        p.animateTo(1f, tween(360))
+        if (p.value == 1f) return@LaunchedEffect
+        delay(minOf(indice, 4) * 30L)
+        p.animateTo(1f, tween(180))
+        giaEntrate = true
     }
-    return this.alpha(p.value).graphicsLayer { translationY = (1f - p.value) * 22.dp.toPx() }
+    return graphicsLayer { alpha = p.value; translationY = (1f - p.value) * 16.dp.toPx() }
 }
 
 private val TINTE = listOf(

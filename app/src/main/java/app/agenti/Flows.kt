@@ -76,7 +76,7 @@ internal fun FlowRunScreen(store: Store, ctx: Ctx, agents: List<Agent>, flow: Fl
     var confirmDelete by remember { mutableStateOf(false) }
     val index = outputs.size
     val done = steps.size >= 2 && index >= steps.size
-    val defaultLabel = Share.label(context, store.target())
+    val defaultLabel = remember(store.target()) { Share.label(context, store.target()) }
 
     fun text(): String {
         val agent = steps[index]

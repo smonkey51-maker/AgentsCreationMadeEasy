@@ -75,10 +75,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        AvvisoAggiornamento.pianifica(this)
+        Sottofondo.pianifica(this)
         Scorciatoie.aggiorna(this)
-        AvvisoAggiornamento.chiediPermesso(this)
         setContent { AgentiTheme { App(Store(applicationContext)) } }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Sottofondo.chiedi(this)
     }
 }
 
@@ -114,7 +118,7 @@ private fun App(store: Store) {
     fun reload() {
         contexts = store.contexts(); active = store.activeSlug(); agents = store.agents(active); flows = store.flows(active)
         scope.launch { AgentsWidget().updateAll(context) }
-        Scorciatoie.aggiorna(context)
+        scope.launch(Dispatchers.IO) { Scorciatoie.aggiorna(context) }
     }
 
     val current = contexts.firstOrNull { it.slug == active } ?: contexts.first()
@@ -166,7 +170,7 @@ internal fun toast(context: Context, text: String) = Toast.makeText(context, tex
 @Composable
 private fun HomeScreen(store: Store, ctx: Ctx, agents: List<Agent>, flows: List<Flow>, update: Update?, onFlow: (Flow) -> Unit, onNewFlow: () -> Unit, onOpen: (Agent) -> Unit, onSettings: () -> Unit, onNew: () -> Unit, onContexts: () -> Unit) {
     val tocco = LocalHapticFeedback.current
-    val piuUsato = agents.maxByOrNull { store.usi(ctx.slug, it.id) }?.takeIf { store.usi(ctx.slug, it.id) > 0 }
+    val piuUsato = remember(agents, ctx.slug) { agents.maxByOrNull { store.usi(ctx.slug, it.id) }?.takeIf { store.usi(ctx.slug, it.id) > 0 } }
     Scaffold(
         floatingActionButton = {
             FloatingActionButton(
@@ -253,7 +257,7 @@ private fun DetailScreen(store: Store, agent: Agent, ctx: Ctx, onBack: () -> Uni
     var request by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
-    val defaultLabel = Share.label(context, store.target())
+    val defaultLabel = remember(store.target()) { Share.label(context, store.target()) }
     // Memoria, documenti e agenda si leggono al momento dell'invio, così il testo è sempre aggiornato.
     fun text() = Prompt.forAgent(agent, ctx, request, Sources.extras(context, store, ctx.slug, agent))
     val tocco = LocalHapticFeedback.current
@@ -345,7 +349,7 @@ private fun EditScreen(store: Store, agent: Agent?, onBack: () -> Unit, onSave: 
     var idea by remember { mutableStateOf("") }
     var picking by remember { mutableStateOf(false) }
     var agenda by remember { mutableStateOf((agent?.agendaDays ?: 0) > 0) }
-    val defaultLabel = Share.label(context, store.target())
+    val defaultLabel = remember(store.target()) { Share.label(context, store.target()) }
     val askCalendar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) { agenda = false; toast(context, "Senza il permesso al calendario l'agenda non si può includere") }
     }

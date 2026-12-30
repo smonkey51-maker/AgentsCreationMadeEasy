@@ -17,6 +17,8 @@
         <package android:name="ai.x.grok" />
     </queries>
 
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -53,6 +55,11 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/agents_widget_info" />
+        </receiver>
+        <receiver android:name=".DopoAggiornamento" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
         </receiver>
     </application>
 </manifest>
