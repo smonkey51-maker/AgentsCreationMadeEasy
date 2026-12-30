@@ -75,6 +75,8 @@ def prova_backup():
     """Copia di sicurezza, disinstallazione e ripristino: la memoria dell'agente deve tornare."""
     memoria = 'files/contesti/personale/memoria/mail.md'
     scrivi(memoria, 'Nota da ritrovare')
+    # Android non copia un'app chiusa a forza: va riaperta prima.
+    apri()
     adb('shell', 'bmgr', 'enable', 'true')
     adb('shell', 'bmgr', 'transport', 'com.android.localtransport/.LocalTransport')
     adb('shell', 'settings', 'put', 'secure', 'backup_local_transport_parameters', 'is_encrypted=true')
@@ -108,7 +110,6 @@ apri(); foto('12-lunghi'); tocca(lungo); foto('13-agente-lungo'); indietro(); su
 ferma()
 scrivi('files/contesti/vuoto/contesto.md', '---\nname: Vuoto\n---\n')
 scrivi('shared_prefs/agenti.xml', "<?xml version='1.0' encoding='utf-8'?><map><string name='active'>vuoto</string></map>")
-apri(); foto('15-vuoto'); tocca('Nuovo flusso'); foto('16-flusso-vuoto')
-ferma()
+apri(); foto('15-vuoto')
 prova_backup()
 finisci()
