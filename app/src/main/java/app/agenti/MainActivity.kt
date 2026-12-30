@@ -1,5 +1,7 @@
 package app.agenti
 
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.imePadding
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.togetherWith
@@ -96,6 +98,31 @@ private sealed interface Screen {
     data class FlowRun(val id: String) : Screen
 }
 
+private val SalvaSchermata = listSaver<Screen, String?>(
+    save = { s ->
+        when (s) {
+            Screen.Home -> listOf("home", null)
+            is Screen.Detail -> listOf("agente", s.id)
+            is Screen.Edit -> listOf("modifica", s.id)
+            Screen.Contexts -> listOf("contesti", null)
+            Screen.Settings -> listOf("impostazioni", null)
+            is Screen.FlowEdit -> listOf("modifica-flusso", s.id)
+            is Screen.FlowRun -> listOf("flusso", s.id)
+        }
+    },
+    restore = { (nome, id) ->
+        when (nome) {
+            "agente" -> Screen.Detail(id!!)
+            "modifica" -> Screen.Edit(id)
+            "contesti" -> Screen.Contexts
+            "impostazioni" -> Screen.Settings
+            "modifica-flusso" -> Screen.FlowEdit(id)
+            "flusso" -> Screen.FlowRun(id!!)
+            else -> Screen.Home
+        }
+    },
+)
+
 @Composable
 private fun App(store: Store) {
     val context = LocalContext.current
@@ -104,7 +131,8 @@ private fun App(store: Store) {
     var active by remember { mutableStateOf(store.activeSlug()) }
     var agents by remember { mutableStateOf(store.agents(active)) }
     var flows by remember { mutableStateOf(store.flows(active)) }
-    var screen by remember { mutableStateOf<Screen>(Screen.Home) }
+    // Se Android chiude l'app mentre si è in quella dell'AI, si riparte da dove si era.
+    var screen by rememberSaveable(stateSaver = SalvaSchermata) { mutableStateOf<Screen>(Screen.Home) }
     var update by remember { mutableStateOf<Update?>(null) }
 
     // All'apertura controlla in silenzio se c'è una versione nuova.
@@ -264,7 +292,7 @@ private fun HomeScreen(store: Store, ctx: Ctx, agents: List<Agent>, flows: List<
 @Composable
 private fun DetailScreen(store: Store, agent: Agent, ctx: Ctx, onBack: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     val context = LocalContext.current
-    var request by remember { mutableStateOf("") }
+    var request by rememberSaveable { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
     val defaultLabel = remember(store.target()) { Share.label(context, store.target()) }
@@ -272,7 +300,7 @@ private fun DetailScreen(store: Store, agent: Agent, ctx: Ctx, onBack: () -> Uni
     fun text() = Prompt.forAgent(agent, ctx, request, Sources.extras(context, store, ctx.slug, agent))
     val tocco = LocalHapticFeedback.current
     fun send() { tocco.performHapticFeedback(HapticFeedbackType.LongPress); store.usato(ctx.slug, agent.id); Share.send(context, text(), store.target()) }
-    var memory by remember(agent.id) { mutableStateOf(store.memory(ctx.slug, agent.id)) }
+    var memory by rememberSaveable(agent.id) { mutableStateOf(store.memory(ctx.slug, agent.id)) }
     var attachments by remember(agent.id) { mutableStateOf(store.attachments(ctx.slug, agent.id)) }
     val pickDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -353,12 +381,12 @@ private fun DetailScreen(store: Store, agent: Agent, ctx: Ctx, onBack: () -> Uni
 @Composable
 private fun EditScreen(store: Store, agent: Agent?, onBack: () -> Unit, onSave: (String, String, String, Int) -> Unit) {
     val context = LocalContext.current
-    var name by remember { mutableStateOf(agent?.name.orEmpty()) }
-    var role by remember { mutableStateOf(agent?.role.orEmpty()) }
-    var text by remember { mutableStateOf(agent?.instructions.orEmpty()) }
-    var idea by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf(agent?.name.orEmpty()) }
+    var role by rememberSaveable { mutableStateOf(agent?.role.orEmpty()) }
+    var text by rememberSaveable { mutableStateOf(agent?.instructions.orEmpty()) }
+    var idea by rememberSaveable { mutableStateOf("") }
     var picking by remember { mutableStateOf(false) }
-    var agenda by remember { mutableStateOf((agent?.agendaDays ?: 0) > 0) }
+    var agenda by rememberSaveable { mutableStateOf((agent?.agendaDays ?: 0) > 0) }
     val defaultLabel = remember(store.target()) { Share.label(context, store.target()) }
     val askCalendar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) { agenda = false; toast(context, "Senza il permesso al calendario l'agenda non si può includere") }
@@ -405,8 +433,8 @@ private fun EditScreen(store: Store, agent: Agent?, onBack: () -> Unit, onSave: 
 @Composable
 private fun ContextsScreen(store: Store, contexts: List<Ctx>, current: Ctx, onBack: () -> Unit, onChanged: () -> Unit) {
     val context = LocalContext.current
-    var name by remember(current.slug) { mutableStateOf(current.name) }
-    var notes by remember(current.slug) { mutableStateOf(current.notes) }
+    var name by rememberSaveable(current.slug) { mutableStateOf(current.name) }
+    var notes by rememberSaveable(current.slug) { mutableStateOf(current.notes) }
     var duplicating by remember { mutableStateOf(false) }
     var copyName by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }

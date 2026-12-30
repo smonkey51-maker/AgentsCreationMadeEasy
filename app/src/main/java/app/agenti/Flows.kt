@@ -1,5 +1,7 @@
 package app.agenti
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
@@ -34,8 +36,8 @@ import androidx.compose.ui.unit.dp
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FlowEditScreen(store: Store, slug: String, agents: List<Agent>, flow: Flow?, onBack: () -> Unit, onSaved: () -> Unit) {
-    var name by remember { mutableStateOf(flow?.name.orEmpty()) }
-    var steps by remember { mutableStateOf(flow?.steps.orEmpty().filter { id -> agents.any { it.id == id } }) }
+    var name by rememberSaveable { mutableStateOf(flow?.name.orEmpty()) }
+    var steps by rememberSaveable { mutableStateOf(flow?.steps.orEmpty().filter { id -> agents.any { it.id == id } }) }
     Scaffold(
         topBar = {
             Testata(if (flow == null) "Nuovo flusso" else "Modifica flusso", onBack)
@@ -73,8 +75,11 @@ internal fun FlowEditScreen(store: Store, slug: String, agents: List<Agent>, flo
 internal fun FlowRunScreen(store: Store, ctx: Ctx, agents: List<Agent>, flow: Flow, onBack: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     val context = LocalContext.current
     val steps = flow.steps.mapNotNull { id -> agents.firstOrNull { it.id == id } }
-    var request by remember(flow.id) { mutableStateOf("") }
-    var outputs by remember(flow.id) { mutableStateOf(listOf<String>()) }
+    // Il punto a cui si è arrivati resta sul telefono: tra un passo e l'altro si va nell'app dell'AI, e Android può chiudere questa.
+    val ripreso = remember(flow.id) { store.progresso(ctx.slug, flow.id) }
+    var request by remember(flow.id) { mutableStateOf(ripreso.first) }
+    var outputs by remember(flow.id) { mutableStateOf(ripreso.second) }
+    LaunchedEffect(flow.id, request, outputs) { store.salvaProgresso(ctx.slug, flow.id, request, outputs) }
     var picking by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val index = outputs.size
@@ -114,7 +119,10 @@ internal fun FlowRunScreen(store: Store, ctx: Ctx, agents: List<Agent>, flow: Fl
                     val clip = clipboardText(context)
                     if (clip.isBlank()) toast(context, "Negli appunti non c'è testo") else outputs = outputs + clip.trim()
                 }, modifier = Modifier.fillMaxWidth()) { Text("Incolla la risposta e vai avanti") }
-                if (index > 0) TextButton(onClick = { outputs = outputs.dropLast(1) }) { Text("Torna al passo precedente") }
+                if (index > 0) {
+                    TextButton(onClick = { outputs = outputs.dropLast(1) }) { Text("Torna al passo precedente") }
+                    TextButton(onClick = { outputs = emptyList() }) { Text("Ricomincia") }
+                }
             } else {
                 Text("Flusso completato", style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(outputs.last(), {}, Modifier.fillMaxWidth(), readOnly = true, label = { Text("Risultato finale") }, minLines = 6)

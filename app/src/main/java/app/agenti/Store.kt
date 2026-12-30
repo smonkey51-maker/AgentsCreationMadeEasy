@@ -27,6 +27,7 @@ data class Flow(val id: String, val name: String, val steps: List<String>)
  */
 class Store(private val app: Context) {
     private val root = File(app.filesDir, "contesti")
+    private val inCorso = app.getSharedPreferences("flussi_in_corso", Context.MODE_PRIVATE)
     private val prefs = app.getSharedPreferences("agenti", Context.MODE_PRIVATE)
 
     init { seedIfEmpty() }
@@ -126,6 +127,19 @@ class Store(private val app: Context) {
 
     // ---- Flussi ----
 
+    /** Dove si è arrivati in un flusso: la richiesta e le risposte già incollate. */
+    fun progresso(slug: String, id: String): Pair<String, List<String>> = runCatching {
+        val o = org.json.JSONObject(inCorso.getString("$slug:$id", null) ?: return "" to emptyList())
+        val r = o.getJSONArray("risposte")
+        o.getString("richiesta") to List(r.length()) { r.getString(it) }
+    }.getOrDefault("" to emptyList())
+
+    fun salvaProgresso(slug: String, id: String, richiesta: String, risposte: List<String>) {
+        val chiave = "$slug:$id"
+        if (richiesta.isEmpty() && risposte.isEmpty()) inCorso.edit().remove(chiave).apply()
+        else inCorso.edit().putString(chiave, org.json.JSONObject().put("richiesta", richiesta).put("risposte", org.json.JSONArray(risposte)).toString()).apply()
+    }
+
     fun flows(slug: String): List<Flow> =
         File(dir(slug), "flussi").listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".md") }.sortedBy { it.name }
             .mapNotNull { f ->
@@ -141,7 +155,7 @@ class Store(private val app: Context) {
         return Flow(finalId, name.trim(), steps)
     }
 
-    fun deleteFlow(slug: String, id: String) { File(dir(slug), "flussi/$id.md").delete() }
+    fun deleteFlow(slug: String, id: String) { inCorso.edit().remove("$slug:$id").apply(); File(dir(slug), "flussi/$id.md").delete() }
 
     // ---- Contesti ----
 
