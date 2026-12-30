@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Agenti, memorie, documenti, flussi e scelte. Restano fuori i dati degli aggiornamenti, che valgono solo per questo telefono. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="contesti/" />
+        <include domain="sharedpref" path="agenti.xml" />
+        <include domain="sharedpref" path="flussi_in_corso.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="contesti/" />
+        <include domain="sharedpref" path="agenti.xml" />
+        <include domain="sharedpref" path="flussi_in_corso.xml" />
+    </device-transfer>
+</data-extraction-rules>

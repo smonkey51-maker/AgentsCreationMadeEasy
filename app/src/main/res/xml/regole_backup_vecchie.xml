@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Come regole_backup.xml, per Android 11 e precedenti. -->
+<full-backup-content>
+    <include domain="file" path="contesti/" />
+    <include domain="sharedpref" path="agenti.xml" />
+    <include domain="sharedpref" path="flussi_in_corso.xml" />
+</full-backup-content>
