@@ -38,7 +38,7 @@ fun NovitaSection() {
         if (aperta && elenco == null) {
             runCatching { withContext(Dispatchers.IO) { Updater.novita() } }
                 .onSuccess { elenco = it; errore = null }
-                .onFailure { errore = it.message ?: "Non riesco a leggere le versioni" }
+                .onFailure { errore = it.motivo("Non riesco a leggere le versioni") }
         }
     }
 

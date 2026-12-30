@@ -26,7 +26,7 @@ def prepara(notte):
     adb('shell', 'pm', 'grant', P, 'android.permission.POST_NOTIFICATIONS')
     adb('shell', 'svc', 'wifi', 'disable'); adb('shell', 'svc', 'data', 'disable'); adb('logcat', '-c')
 def apri(attivita): adb('shell', 'am', 'start', '-W', '-n', f'{P}/{attivita}'); time.sleep(8)
-prepara(False)
+prepara(False); adb('shell', 'dumpsys', 'deviceidle', 'whitelist', '+' + P)
 scrivi('shared_prefs/agenti.xml', "<?xml version='1.0' encoding='utf-8'?><map><int name='usi:personale:mail' value='3' /></map>")
 apri('.MainActivity'); foto('01-avvio'); tocca('Più tardi'); foto('02-home'); su(); su(); foto('03-home-sotto'); su()
 tocca('Nuovo flusso'); foto('04-flusso'); tocca('Nome del flusso'); foto('05-flusso-tastiera'); indietro(); indietro()

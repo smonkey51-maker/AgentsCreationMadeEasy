@@ -29,6 +29,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -337,7 +338,7 @@ private fun DetailScreen(store: Store, agent: Agent, ctx: Ctx, onBack: () -> Uni
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             OutlinedTextField(memory, { memory = it }, Modifier.fillMaxWidth(), label = { Text("Memoria dell'agente") }, minLines = 3)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { store.saveMemory(ctx.slug, agent.id, memory); toast(context, "Memoria salvata") }) { Text("Salva memoria") }
                 OutlinedButton(onClick = {
                     val clip = clipboardText(context).trim()
@@ -404,7 +405,7 @@ private fun EditScreen(store: Store, agent: Agent?, onBack: () -> Unit, onSave: 
             if (agent == null) {
                 Text("Far scrivere l'agente a un'AI", style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(idea, { idea = it }, Modifier.fillMaxWidth(), label = { Text("Che attività deve fare?") }, minLines = 2)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { if (defaultLabel != null) Share.send(context, Prompt.forNewAgent(idea), store.target()) else picking = true }, enabled = idea.isNotBlank()) {
                         Text(if (defaultLabel != null) "Invia a $defaultLabel" else "Invia a…")
                     }
@@ -446,7 +447,7 @@ private fun ContextsScreen(store: Store, contexts: List<Ctx>, current: Ctx, onBa
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching { context.contentResolver.openInputStream(uri)!!.use { store.importContext(it) } }
             .onSuccess { store.setActive(it); onChanged(); toast(context, "Contesto importato") }
-            .onFailure { toast(context, it.message ?: "Importazione non riuscita") }
+            .onFailure { toast(context, it.motivo("Importazione non riuscita")) }
     }
 
     Scaffold(topBar = {
@@ -465,7 +466,7 @@ private fun ContextsScreen(store: Store, contexts: List<Ctx>, current: Ctx, onBa
                 Button(onClick = { store.saveContext(current.slug, name.ifBlank { current.name }, notes); onChanged() }, modifier = Modifier.fillMaxWidth()) {
                     Text("Salva contesto")
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { copyName = current.name + " copia"; duplicating = true }) { Text("Duplica") }
                     OutlinedButton(onClick = { export.launch("contesto-${current.slug}.zip") }) { Text("Esporta") }
                     OutlinedButton(onClick = { import.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }) { Text("Importa") }
@@ -547,7 +548,7 @@ private fun SettingsScreen(store: Store, found: Update?, onFound: (Update?) -> U
                     val r = withContext(Dispatchers.IO) { runCatching { Updater.check(Updater.installedBuild(context)) } }
                     busy = false
                     r.onSuccess { onFound(it); status = if (it == null) "Hai già l'ultima versione." else "Disponibile la build ${it.code}." }
-                        .onFailure { status = it.message ?: "Controllo non riuscito" }
+                        .onFailure { status = it.motivo("Controllo non riuscito") }
                 }
             }) { Text("Controlla aggiornamenti") }
             NovitaSection()
@@ -563,7 +564,7 @@ private fun SettingsScreen(store: Store, found: Update?, onFound: (Update?) -> U
                     val file = File(context.cacheDir, "aggiornamento/${found.name}")
                     val r = withContext(Dispatchers.IO) { runCatching { Updater.download(found, file); Updater.install(context, file) } }
                     busy = false
-                    status = r.exceptionOrNull()?.let { it.message ?: "Aggiornamento non riuscito" } ?: "Conferma l'installazione quando Android lo chiede."
+                    status = r.exceptionOrNull()?.let { it.motivo("Aggiornamento non riuscito") } ?: "Conferma l'installazione quando Android lo chiede."
                 }
             }) { Text("Scarica e installa la build ${found.code}") }
         }

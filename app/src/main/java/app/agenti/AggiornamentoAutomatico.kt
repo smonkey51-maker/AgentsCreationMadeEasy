@@ -51,7 +51,7 @@ fun AggiornamentoAutomatico(nuova: Update) {
                     Updater.install(app, file)
                 }
             }.onSuccess { memoria.edit().putLong("tentata", nuova.code).apply() }
-                .onFailure { errore = it.message ?: "Aggiornamento non riuscito"; inCorso = false }
+                .onFailure { errore = it.motivo("Aggiornamento non riuscito"); inCorso = false }
         }
     }
 
