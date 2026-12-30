@@ -1,5 +1,9 @@
 package app.agenti
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -64,6 +68,11 @@ fun Testata(
         Box(Modifier.size(48.dp)) { destra?.invoke() }
     }
 }
+
+/** Una pagina che scorre fino al bordo in basso e si accorcia quando si apre la tastiera. */
+@Composable
+fun Modifier.pagina(margini: PaddingValues): Modifier =
+    padding(top = margini.calculateTopPadding()).imePadding().verticalScroll(rememberScrollState()).padding(bottom = margini.calculateBottomPadding())
 
 /** La scheda in evidenza: dal quasi nero all'arancio, col testo bianco, di giorno e di notte. */
 @Composable

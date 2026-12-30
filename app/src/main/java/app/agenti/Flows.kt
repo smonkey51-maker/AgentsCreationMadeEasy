@@ -1,5 +1,8 @@
 package app.agenti
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
@@ -41,7 +44,7 @@ internal fun FlowEditScreen(store: Store, slug: String, agents: List<Agent>, flo
             Button(
                 onClick = { store.saveFlow(slug, flow?.id, name, steps); onSaved() },
                 enabled = name.isNotBlank() && steps.size >= 2,
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp).heightIn(min = 56.dp),
             ) { Text("Salva flusso") }
         },
     ) { padding ->
@@ -87,7 +90,7 @@ internal fun FlowRunScreen(store: Store, ctx: Ctx, agents: List<Agent>, flow: Fl
     Scaffold(topBar = {
         Testata(flow.name, onBack)
     }) { padding ->
-        Column(Modifier.padding(padding).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.pagina(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (steps.size < 2) {
                 Text("Questo flusso ha bisogno di almeno due agenti esistenti.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else if (!done) {

@@ -1,5 +1,7 @@
 package app.agenti
 
+import androidx.compose.foundation.layout.imePadding
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.fadeOut
@@ -26,19 +28,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Surface
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -75,6 +74,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         Sottofondo.pianifica(this)
         Scorciatoie.aggiorna(this)
         setContent { AgentiTheme { App(Store(applicationContext)) } }
@@ -122,7 +122,16 @@ private fun App(store: Store) {
     }
 
     val current = contexts.firstOrNull { it.slug == active } ?: contexts.first()
-    BackHandler(screen != Screen.Home) { screen = Screen.Home }
+    // Dalla modifica si torna a quello che si stava modificando, non alla Home.
+    fun indietro() {
+        val s = screen
+        screen = when {
+            s is Screen.Edit && s.id != null -> Screen.Detail(s.id)
+            s is Screen.FlowEdit && s.id != null -> Screen.FlowRun(s.id)
+            else -> Screen.Home
+        }
+    }
+    BackHandler(screen != Screen.Home) { indietro() }
 
     // La schermata nuova arriva in dissolvenza, salendo di poco.
     AnimatedContent(
@@ -145,12 +154,12 @@ private fun App(store: Store) {
                 onDelete = { store.deleteAgent(active, agent.id); reload(); screen = Screen.Home })
         }
         is Screen.Edit -> EditScreen(store, agents.firstOrNull { it.id == s.id },
-            onBack = { screen = Screen.Home },
+            onBack = { indietro() },
             onSave = { name, role, text, days ->
-                store.saveAgent(active, s.id, name, role, text, days); reload(); screen = Screen.Home
+                store.saveAgent(active, s.id, name, role, text, days); reload(); indietro()
             })
         is Screen.FlowEdit -> FlowEditScreen(store, active, agents, flows.firstOrNull { it.id == s.id },
-            onBack = { screen = Screen.Home }, onSaved = { reload(); screen = Screen.Home })
+            onBack = { indietro() }, onSaved = { reload(); indietro() })
         is Screen.FlowRun -> {
             val flow = flows.firstOrNull { it.id == s.id }
             if (flow == null) screen = Screen.Home else FlowRunScreen(store, current, agents, flow,
@@ -182,13 +191,14 @@ private fun HomeScreen(store: Store, ctx: Ctx, agents: List<Agent>, flows: List<
         },
     ) { padding ->
         LazyColumn(
-            Modifier.padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+            // Si scorre fino al bordo in basso, sotto il tasto e la barra di Android.
+            Modifier.padding(top = padding.calculateTopPadding()),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp + padding.calculateBottomPadding()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
                 Testata(
-                    "Agenti", modifier = Modifier.statusBarsPadding(),
+                    "Agenti", modifier = Modifier,
                     sotto = ctx.name + " · " + if (agents.size == 1) "1 agente" else "${agents.size} agenti",
                     sinistra = { TastoTondo(R.drawable.ic_persone, "Contesti", onContexts) },
                     destra = { TastoTondo(R.drawable.ic_impostazioni, "Impostazioni", onSettings) },
@@ -274,7 +284,7 @@ private fun DetailScreen(store: Store, agent: Agent, ctx: Ctx, onBack: () -> Uni
     Scaffold(topBar = {
         Testata(agent.name, onBack)
     }) { padding ->
-        Column(Modifier.padding(padding).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.pagina(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (agent.role.isNotBlank()) Eroe {
                 Text("Cosa fa", color = Color(0xFFFFE0CC), style = MaterialTheme.typography.labelLarge)
                 Text(agent.role, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -359,7 +369,7 @@ private fun EditScreen(store: Store, agent: Agent?, onBack: () -> Unit, onSave: 
         Button(
             onClick = { onSave(name, role, text, if (agenda) 7 else 0) },
             enabled = name.isNotBlank() && text.isNotBlank(),
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp).heightIn(min = 56.dp),
         ) { Text("Salva") }
     }) { padding ->
         Column(Modifier.padding(padding).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -414,7 +424,7 @@ private fun ContextsScreen(store: Store, contexts: List<Ctx>, current: Ctx, onBa
     Scaffold(topBar = {
         Testata("Contesti", onBack)
     }) { padding ->
-        Column(Modifier.padding(padding).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.pagina(padding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (c in contexts) ListItem(
                 headlineContent = { Text(c.name) },
                 supportingContent = { if (c.slug == current.slug) Text("Attivo, usato dal widget") },
@@ -492,7 +502,7 @@ private fun SettingsScreen(store: Store, found: Update?, onFound: (Update?) -> U
     Scaffold(topBar = {
         Testata("Impostazioni", onBack)
     }) { padding ->
-        Column(Modifier.padding(padding).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.pagina(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("App a cui inviare gli agenti", style = MaterialTheme.typography.titleSmall)
             for ((pkg, label) in listOf<Pair<String?, String>>(null to "Chiedi ogni volta") + Share.installed(context).map { it.pkg to it.label }) {
                 Row(Modifier.fillMaxWidth().clickable { store.setTarget(pkg); targetPkg = pkg }, verticalAlignment = Alignment.CenterVertically) {
