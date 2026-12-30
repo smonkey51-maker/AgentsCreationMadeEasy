@@ -64,6 +64,7 @@ internal fun FlowEditScreen(store: Store, slug: String, agents: List<Agent>, flo
                 }
             }
             Text("Aggiungi un agente", style = MaterialTheme.typography.titleSmall)
+            if (agents.isEmpty()) Text("Prima crea almeno due agenti: un flusso li mette in fila.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             for (a in agents) TextButton(onClick = { steps = steps + a.id }) { Text(a.name) }
         }
     }

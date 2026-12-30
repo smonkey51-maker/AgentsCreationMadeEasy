@@ -60,6 +60,9 @@ def prepara():
 def apri(attivita='.MainActivity'):
     adb('shell', 'am', 'start', '-W', '-n', f'{P}/{attivita}'); time.sleep(8)
 
+def ferma():
+    adb('shell', 'am', 'force-stop', P); time.sleep(1)
+
 def finisci():
     chiusure = adb('logcat', '-d', '-b', 'crash').decode()
     print(chiusure)
@@ -94,5 +97,18 @@ tocca('Contesti'); foto('08-contesti'); indietro()
 notte(True)
 adb('shell', 'input', 'tap', '160', '200'); time.sleep(2); foto('09-agente'); su(); su(); foto('10-agente-sotto')
 tocca("Memoria dell'agente"); foto('11-memoria-tastiera')
+
+# Testi molto lunghi, poi un contesto vuoto.
+ferma(); notte(False)
+lungo = 'Assistente per la corrispondenza amministrativa e condominiale'
+scrivi('files/contesti/personale/agents/aaa.md', f'---\nname: {lungo}\nrole: Legge, riassume, classifica e prepara le risposte a lettere, raccomandate, verbali e solleciti di pagamento arretrati\n---\nIstruzioni.\n')
+scrivi('files/contesti/personale/flussi/lungo.md', '---\nname: Dalla lettera ricevuta alla risposta firmata e archiviata\n---\n' + '\n'.join(['aaa', 'mail', 'documenti', 'ricerca'] * 2) + '\n')
+scrivi('shared_prefs/agenti.xml', "<?xml version='1.0' encoding='utf-8'?><map><int name='usi:personale:aaa' value='9' /></map>")
+apri(); foto('12-lunghi'); tocca(lungo); foto('13-agente-lungo'); indietro(); su(); su(); foto('14-flusso-lungo')
+ferma()
+scrivi('files/contesti/vuoto/contesto.md', '---\nname: Vuoto\n---\n')
+scrivi('shared_prefs/agenti.xml', "<?xml version='1.0' encoding='utf-8'?><map><string name='active'>vuoto</string></map>")
+apri(); foto('15-vuoto'); tocca('Nuovo flusso'); foto('16-flusso-vuoto')
+ferma()
 prova_backup()
 finisci()

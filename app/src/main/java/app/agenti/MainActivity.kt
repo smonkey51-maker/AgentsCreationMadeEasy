@@ -20,6 +20,7 @@ import android.content.Context
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -237,7 +238,7 @@ private fun HomeScreen(store: Store, ctx: Ctx, agents: List<Agent>, flows: List<
                 Eroe(Modifier.clickable { onOpen(piuUsato) }.rimbalzo()) {
                     Text("Usato più spesso", color = Color(0xFFFFE0CC), style = MaterialTheme.typography.labelLarge)
                     Text(piuUsato.name, color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
-                    if (piuUsato.role.isNotBlank()) Text(piuUsato.role, color = Color(0xFFFFF0E6), maxLines = 2)
+                    if (piuUsato.role.isNotBlank()) Text(piuUsato.role, color = Color(0xFFFFF0E6), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (update != null) item {
@@ -246,7 +247,7 @@ private fun HomeScreen(store: Store, ctx: Ctx, agents: List<Agent>, flows: List<
                 }
             }
             if (agents.isEmpty()) item {
-                Text("Nessun agente in questo contesto.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Nessun agente in questo contesto: crea il primo con il tasto +.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             itemsIndexed(agents, key = { _, a -> a.id }) { i, agent ->
                 Surface(
@@ -258,7 +259,7 @@ private fun HomeScreen(store: Store, ctx: Ctx, agents: List<Agent>, flows: List<
                         Avatar(agent.name)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(agent.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            if (agent.role.isNotBlank()) Text(agent.role, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                            if (agent.role.isNotBlank()) Text(agent.role, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                         Text("›", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
