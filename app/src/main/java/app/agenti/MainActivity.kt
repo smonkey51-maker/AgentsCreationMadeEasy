@@ -249,7 +249,8 @@ private fun HomeScreen(store: Store, ctx: Ctx, agents: List<Agent>, flows: List<
             if (agents.isEmpty()) item {
                 Text("Nessun agente in questo contesto: crea il primo con il tasto +.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            itemsIndexed(agents, key = { _, a -> a.id }) { i, agent ->
+            // Il più usato è già in evidenza qui sopra.
+            itemsIndexed(agents.filter { it != piuUsato }, key = { _, a -> a.id }) { i, agent ->
                 Surface(
                     onClick = { tocco.performHapticFeedback(HapticFeedbackType.ContextClick); onOpen(agent) },
                     shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow, border = bordoScheda(),
