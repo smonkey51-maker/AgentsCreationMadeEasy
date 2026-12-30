@@ -98,7 +98,7 @@ tocca('Impostazioni'); foto('07-impostazioni'); indietro()
 tocca('Contesti'); foto('08-contesti'); indietro()
 notte(True)
 adb('shell', 'input', 'tap', '160', '200'); time.sleep(2); foto('09-agente'); su(); su(); foto('10-agente-sotto')
-tocca("Memoria dell'agente"); foto('11-memoria-tastiera')
+tocca("Cosa deve ricordare"); foto('11-memoria-tastiera')
 
 # Testi molto lunghi, poi un contesto vuoto.
 ferma(); notte(False)

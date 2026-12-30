@@ -339,9 +339,9 @@ private fun DetailScreen(store: Store, agent: Agent, ctx: Ctx, onBack: () -> Uni
                 "Note che l'agente porta con sé a ogni invio: preferenze, decisioni, cose da non rifare.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedTextField(memory, { memory = it }, Modifier.fillMaxWidth(), label = { Text("Memoria dell'agente") }, minLines = 3)
+            OutlinedTextField(memory, { memory = it }, Modifier.fillMaxWidth(), label = { Text("Cosa deve ricordare") }, minLines = 3)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { store.saveMemory(ctx.slug, agent.id, memory); toast(context, "Memoria salvata") }) { Text("Salva memoria") }
+                OutlinedButton(onClick = { store.saveMemory(ctx.slug, agent.id, memory); toast(context, "Memoria salvata") }) { Text("Salva") }
                 OutlinedButton(onClick = {
                     val clip = clipboardText(context).trim()
                     if (clip.isEmpty()) toast(context, "Negli appunti non c'è testo")
