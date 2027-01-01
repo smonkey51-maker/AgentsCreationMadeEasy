@@ -126,7 +126,7 @@ object AggiornaDaSola {
 class ControlloVersioni : JobService() {
     override fun onStartJob(p: JobParameters): Boolean {
         thread(name = "controllo-versioni") {
-            val esito = runCatching { AggiornaDaSola.controlla(applicationContext) }.getOrElse { it.javaClass.simpleName }
+            val esito = runCatching { AggiornaDaSola.controlla(applicationContext) }.getOrElse { "${it.javaClass.simpleName}: ${it.message}" }
             Log.i("AggiornaDaSola", esito)
             jobFinished(p, false)
         }

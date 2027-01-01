@@ -19,7 +19,7 @@ import java.net.URL
 /** Una versione pubblicata: numero di build, data e cosa è cambiato (vuoto se la release non ha note). */
 data class Novita(val build: Long, val data: String, val testo: String)
 
-data class Update(val name: String, val code: Long, val assetId: Long, val size: Long)
+data class Update(val name: String, val code: Long)
 
 /**
  * Aggiornamento dall'app: cerca nell'ultima Release del repo un APK con numero di build più alto
@@ -58,6 +58,8 @@ object Updater {
         val conn = open("https://api.github.com/repos/$REPO/releases/latest", "application/vnd.github+json")
         when (conn.responseCode) {
             200 -> Unit
+            // Senza token GitHub conta le richieste per indirizzo, e sulla rete mobile lo si divide con altri.
+            403, 429 -> return dalSito(installed)
             404 -> throw IOException("Nessuna versione pubblicata (GitHub 404)")
                         else -> throw IOException("GitHub ${conn.responseCode}: ${detail(conn)}")
         }
@@ -67,10 +69,21 @@ object Updater {
             val a = assets.getJSONObject(i)
             val code = buildOf(a.getString("name")) ?: continue
             if (code > installed && (best == null || code > best.code)) {
-                best = Update(a.getString("name"), code, a.getLong("id"), a.getLong("size"))
+                best = Update(a.getString("name"), code)
             }
         }
         return best
+    }
+
+    /** La pagina dell'ultima Release rimanda a `…/tag/build-N`: basta l'indirizzo per sapere il numero. */
+    fun dalRimando(indirizzo: String, installed: Long): Update? =
+        Regex("/tag/build-(\\d+)$").find(indirizzo)?.groupValues?.get(1)?.toLongOrNull()?.takeIf { it > installed }
+            ?.let { Update("Agenti-$it.apk", it) }
+
+    private fun dalSito(installed: Long): Update? {
+        val conn = open("https://github.com/$REPO/releases/latest", "text/html")
+        if (conn.responseCode !in 301..302) throw IOException("GitHub ${conn.responseCode}")
+        return dalRimando(conn.getHeaderField("Location").orEmpty(), installed)
     }
 
     private val NOTE_GENERICHE = listOf("APK firmato", "APK di App Turni")
@@ -96,7 +109,7 @@ object Updater {
     }
 
     fun download(update: Update, dest: File) {
-        var conn = open("https://api.github.com/repos/$REPO/releases/assets/${update.assetId}", "application/octet-stream")
+        var conn = open("https://github.com/$REPO/releases/download/build-${update.code}/${update.name}", "application/octet-stream")
         // GitHub rimanda a un indirizzo firmato.
         if (conn.responseCode in 301..303 || conn.responseCode == 307) {
             val target = conn.getHeaderField("Location") ?: throw IOException("Download non disponibile")
