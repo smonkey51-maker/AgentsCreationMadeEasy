@@ -216,7 +216,8 @@ private fun HomeScreen(store: Store, ctx: Ctx, agents: List<Agent>, flows: List<
     val piuUsato = remember(agents, ctx.slug) { agents.maxByOrNull { store.usi(ctx.slug, it.id) }?.takeIf { store.usi(ctx.slug, it.id) > 0 } }
     Scaffold(
         floatingActionButton = {
-            FloatingActionButton(
+            // Senza agenti il tasto per crearne uno è già al centro della pagina.
+            if (agents.isNotEmpty()) FloatingActionButton(
                 onClick = { tocco.performHapticFeedback(HapticFeedbackType.ContextClick); onNew() },
                 shape = CircleShape,
                 containerColor = MaterialTheme.colorScheme.primary,
@@ -281,7 +282,7 @@ private fun HomeScreen(store: Store, ctx: Ctx, agents: List<Agent>, flows: List<
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(flow.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text("${flow.steps.size} passi", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${flow.steps.size} passi", Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         PercorsoFlusso(flow.steps.size)
                     }
