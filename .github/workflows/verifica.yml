@@ -21,6 +21,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Compila e testa
         run: ./gradlew lintDebug testDebugUnitTest assembleDebug assembleRelease --stacktrace
+      # La build 1, più vecchia di ogni Release: serve alla prova dell'aggiornamento in sottofondo.
+      - name: APK da aggiornare
+        run: |
+          GITHUB_RUN_NUMBER=1 ./gradlew assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk prova.apk
       - name: Rapporto del controllo statico
         if: failure()
         run: cat app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt || true
@@ -37,7 +42,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: python3 prove/giro.py
+          script: python3 prove/giro.py && python3 prove/aggiornamento.py
       - uses: actions/upload-artifact@v7
         if: always()
         with:
