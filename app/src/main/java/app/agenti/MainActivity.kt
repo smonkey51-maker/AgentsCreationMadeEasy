@@ -1,5 +1,6 @@
 package app.agenti
 
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.imePadding
@@ -79,14 +80,8 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        Sottofondo.pianifica(this)
         Scorciatoie.aggiorna(this)
         setContent { AgentiTheme { App(Store(applicationContext)) } }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        Sottofondo.chiedi(this)
     }
 }
 
@@ -142,7 +137,13 @@ private fun App(store: Store) {
         update = withContext(Dispatchers.IO) { runCatching { Updater.check(Updater.installedBuild(context)) }.getOrNull() }
     }
 
-    update?.let { AggiornamentoAutomatico(it) }
+    update?.let { nuova ->
+        PropostaAggiornamento(nuova.code, { update = null }) { ctx ->
+            val file = File(ctx.cacheDir, "aggiornamento/${nuova.name}")
+            Updater.download(nuova, file)
+            Updater.install(ctx, file)
+        }
+    }
 
     // Rilegge i dati dal disco e aggiorna il widget sulla home.
     fun reload() {
@@ -169,7 +170,7 @@ private fun App(store: Store) {
         transitionSpec = { (fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 24 }) togetherWith fadeOut(tween(90)) },
         label = "schermata",
     ) { s -> when (s) {
-        Screen.Home -> HomeScreen(store, current, agents, flows, update,
+        Screen.Home -> HomeScreen(store, current, agents, flows,
             onFlow = { screen = Screen.FlowRun(it.id) },
             onNewFlow = { screen = Screen.FlowEdit(null) },
             onOpen = { screen = Screen.Detail(it.id) },
@@ -197,7 +198,7 @@ private fun App(store: Store) {
                 onEdit = { screen = Screen.FlowEdit(flow.id) },
                 onDelete = { store.deleteFlow(active, flow.id); reload(); screen = Screen.Home })
         }
-        Screen.Settings -> SettingsScreen(store, update, onFound = { update = it }, onBack = { screen = Screen.Home })
+        Screen.Settings -> SettingsScreen(store, onFound = { update = it }, onBack = { screen = Screen.Home })
         Screen.Contexts -> ContextsScreen(store, contexts, current,
             onBack = { screen = Screen.Home },
             onChanged = { reload() })
@@ -207,7 +208,7 @@ private fun App(store: Store) {
 internal fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 
 @Composable
-private fun HomeScreen(store: Store, ctx: Ctx, agents: List<Agent>, flows: List<Flow>, update: Update?, onFlow: (Flow) -> Unit, onNewFlow: () -> Unit, onOpen: (Agent) -> Unit, onSettings: () -> Unit, onNew: () -> Unit, onContexts: () -> Unit) {
+private fun HomeScreen(store: Store, ctx: Ctx, agents: List<Agent>, flows: List<Flow>, onFlow: (Flow) -> Unit, onNewFlow: () -> Unit, onOpen: (Agent) -> Unit, onSettings: () -> Unit, onNew: () -> Unit, onContexts: () -> Unit) {
     val tocco = LocalHapticFeedback.current
     val piuUsato = remember(agents, ctx.slug) { agents.maxByOrNull { store.usi(ctx.slug, it.id) }?.takeIf { store.usi(ctx.slug, it.id) > 0 } }
     Scaffold(
@@ -239,11 +240,6 @@ private fun HomeScreen(store: Store, ctx: Ctx, agents: List<Agent>, flows: List<
                     Text("Usato più spesso", color = Color(0xFFFFE0CC), style = MaterialTheme.typography.labelLarge)
                     Text(piuUsato.name, color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
                     if (piuUsato.role.isNotBlank()) Text(piuUsato.role, color = Color(0xFFFFF0E6), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            if (update != null) item {
-                Surface(onClick = onSettings, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
-                    Text("Disponibile la build ${update.code}: aggiorna", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
                 }
             }
             if (agents.isEmpty()) item {
@@ -523,12 +519,11 @@ internal fun SendDialog(onDismiss: () -> Unit, onCopy: () -> Unit, onPick: (Stri
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsScreen(store: Store, found: Update?, onFound: (Update?) -> Unit, onBack: () -> Unit) {
+private fun SettingsScreen(store: Store, onFound: (Update?) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var targetPkg by remember { mutableStateOf(store.target()) }
     var status by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
 
     Scaffold(topBar = {
         Testata("Impostazioni", onBack)
@@ -543,32 +538,17 @@ private fun SettingsScreen(store: Store, found: Update?, onFound: (Update?) -> U
             }
 
             Text("Aggiornamenti", style = MaterialTheme.typography.titleSmall)
-            Text("Versione installata ${Updater.installedName(context)}, build ${Updater.installedBuild(context)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedButton(enabled = !busy, onClick = {
+            Text("Build installata: ${Updater.installedBuild(context)}.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FilledTonalButton({
                 scope.launch {
-                    busy = true; status = "Controllo in corso…"
-                    val r = withContext(Dispatchers.IO) { runCatching { Updater.check(Updater.installedBuild(context)) } }
-                    busy = false
-                    r.onSuccess { onFound(it); status = if (it == null) "Hai già l'ultima versione." else "Disponibile la build ${it.code}." }
-                        .onFailure { status = it.motivo("Controllo non riuscito") }
+                    status = "Cerco…"
+                    withContext(Dispatchers.IO) { runCatching { Updater.check(Updater.installedBuild(context)) } }
+                        .onSuccess { onFound(it); status = if (it == null) "Hai già l’ultima versione." else null }
+                        .onFailure { status = spiega(it) }
                 }
-            }) { Text("Controlla aggiornamenti") }
+            }, Modifier.heightIn(min = 48.dp)) { Text("Cerca ora") }
+            status?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             NovitaSection()
-            status?.let { Text(it) }
-            if (found != null) Button(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
-                if (!Updater.canInstall(context)) {
-                    status = "Consenti ad Agenti di installare app, poi torna qui e riprova."
-                    Updater.askInstallPermission(context)
-                    return@Button
-                }
-                scope.launch {
-                    busy = true; status = "Download in corso…"
-                    val file = File(context.cacheDir, "aggiornamento/${found.name}")
-                    val r = withContext(Dispatchers.IO) { runCatching { Updater.download(found, file); Updater.install(context, file) } }
-                    busy = false
-                    status = r.exceptionOrNull()?.let { it.motivo("Aggiornamento non riuscito") } ?: "Conferma l'installazione quando Android lo chiede."
-                }
-            }) { Text("Scarica e installa la build ${found.code}") }
         }
     }
 }

@@ -44,9 +44,6 @@ def foto(nome):
 
 def installa():
     print(adb('install', '-r', 'app/build/outputs/apk/debug/app-debug.apk').decode())
-    adb('shell', 'pm', 'grant', P, 'android.permission.POST_NOTIFICATIONS')
-    # La richiesta di girare in sottofondo coprirebbe le schermate.
-    adb('shell', 'dumpsys', 'deviceidle', 'whitelist', '+' + P)
 
 def prepara():
     os.makedirs('schermate', exist_ok=True)

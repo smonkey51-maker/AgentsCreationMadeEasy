@@ -148,14 +148,14 @@ class InstallReceiver : BroadcastReceiver() {
                 else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_INTENT)
                 confirm?.let {
                     it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    // Da chiusa l'app non può aprire finestre.
-                    if (Sottofondo.inPrimoPiano()) context.startActivity(it) else Sottofondo.chiediConferma(context, it)
+                    context.startActivity(it)
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> Unit
-            else -> Toast.makeText(
-                context, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Installazione non riuscita", Toast.LENGTH_LONG
-            ).show()
+            else -> {
+                Rifiuti.volte++
+                Toast.makeText(context, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Installazione non riuscita", Toast.LENGTH_LONG).show()
+            }
         }
     }
 }

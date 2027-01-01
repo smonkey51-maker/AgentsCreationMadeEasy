@@ -1,7 +1,7 @@
 package app.agenti
 
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -26,17 +26,24 @@ import kotlinx.coroutines.delay
 /** La cascata si vede una volta per avvio: tornando a una schermata le schede sono già al loro posto. */
 private var giaEntrate = false
 
-/** La scheda arriva salendo, in meno di 300 ms; il valore si legge solo nel disegno, senza ricomporre. */
+/** Come in SELF: la scheda sale e si ingrandisce con una molla, una dopo l’altra; il valore si legge solo nel disegno, senza ricomporre. */
 @Composable
 fun Modifier.entra(indice: Int): Modifier {
     val p = remember { Animatable(if (giaEntrate) 1f else 0f) }
     LaunchedEffect(Unit) {
         if (p.value == 1f) return@LaunchedEffect
-        delay(minOf(indice, 4) * 30L)
-        p.animateTo(1f, tween(180))
+        delay(minOf(indice * 60L, 300L))
+        // Chi arriva dopo, scorrendo, è già al suo posto.
         giaEntrate = true
+        p.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 180f))
     }
-    return graphicsLayer { alpha = p.value; translationY = (1f - p.value) * 16.dp.toPx() }
+    return graphicsLayer {
+        val v = p.value
+        alpha = v.coerceIn(0f, 1f)
+        translationY = (1f - v) * 40.dp.toPx()
+        scaleX = 0.96f + 0.04f * v
+        scaleY = scaleX
+    }
 }
 
 private val TINTE = listOf(

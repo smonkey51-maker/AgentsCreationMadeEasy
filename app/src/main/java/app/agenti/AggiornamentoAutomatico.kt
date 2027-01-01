@@ -1,83 +1,81 @@
 package app.agenti
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
+import java.net.UnknownHostException
+
+private const val RIPROVA = "Qualcosa è andato storto. Riprova."
+
+/** Quante volte Android non ha installato (o si è annullato): la finestra smette di aspettare. */
+internal object Rifiuti {
+    var volte by mutableIntStateOf(0)
+}
+
+/** Cosa dire quando la ricerca o lo scaricamento non riescono. */
+internal fun spiega(e: Throwable): String = when (e) {
+    is UnknownHostException -> "Manca la connessione."
+    else -> RIPROVA
+}
 
 /**
- * Appena c'è una build nuova la scarica e la installa da sola, dicendolo. Ci prova una volta per
- * build: se l'installazione viene annullata, poi propone il tasto invece di insistere.
+ * La finestra «C’è una versione nuova», uguale in tutte le app: si sceglie «Aggiorna» e resta solo la
+ * barra, finché Android installa. `installa` scarica e consegna l'APK; gira fuori dal thread principale.
  */
 @Composable
-fun AggiornamentoAutomatico(nuova: Update) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val memoria = remember { context.getSharedPreferences("auto_aggiornamento", Context.MODE_PRIVATE) }
-    var consentito by remember { mutableStateOf(Updater.canInstall(context)) }
+fun PropostaAggiornamento(build: Long, onChiudi: () -> Unit, installa: (Context) -> Unit) {
+    val ctx = LocalContext.current
+    val ambito = rememberCoroutineScope()
     var inCorso by remember { mutableStateOf(false) }
     var errore by remember { mutableStateOf<String?>(null) }
-    var chiuso by remember(nuova.code) { mutableStateOf(false) }
-    // Si torna dalle Impostazioni di Android con il permesso appena dato.
-    LifecycleResumeEffect(Unit) {
-        consentito = Updater.canInstall(context)
-        onPauseOrDispose { }
-    }
-
-    fun avvia() {
-        if (inCorso) return
-        inCorso = true
-        errore = null
-        chiuso = false
-        scope.launch {
-            val app = context.applicationContext
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    val file = File(app.cacheDir, "aggiornamento/${nuova.name}")
-                    Updater.download(nuova, file)
-                    Updater.install(app, file)
-                }
-            }.onSuccess { memoria.edit().putLong("tentata", nuova.code).apply() }
-                .onFailure { errore = it.motivo("Aggiornamento non riuscito"); inCorso = false }
+    val prima = remember { Rifiuti.volte }
+    LaunchedEffect(Rifiuti.volte) {
+        if (Rifiuti.volte > prima) {
+            inCorso = false
+            errore = RIPROVA
         }
     }
-
-    LaunchedEffect(nuova.code, consentito) {
-        if (consentito && memoria.getLong("tentata", 0) < nuova.code) avvia()
-    }
-
-    if (chiuso) return
     AlertDialog(
-        onDismissRequest = { if (!inCorso) chiuso = true },
-        title = { Text(if (inCorso) "Sto aggiornando Agenti" else "Nuova versione di Agenti") },
+        onDismissRequest = { if (!inCorso) onChiudi() },
+        title = { Text("C’è una versione nuova") },
         text = {
-            Text(
-                when {
-                    inCorso -> "Scarico e installo la build ${nuova.code}. L’app si chiuderà da sola: la riapri dall’icona."
-                    errore != null -> "$errore"
-                    !consentito -> "Per aggiornarsi da sola, Agenti ha bisogno del permesso di installare app. Si dà una volta sola."
-                    else -> "La build ${nuova.code} è pronta da installare."
-                },
-            )
+            if (inCorso) LinearProgressIndicator(Modifier.fillMaxWidth())
+            else Text(errore ?: "La build $build si installa da sola. L’app si chiude: poi riaprila.")
         },
         confirmButton = {
-            if (!inCorso) TextButton({ if (consentito) avvia() else Updater.askInstallPermission(context) }) {
-                Text(if (consentito) "Aggiorna ora" else "Consenti")
-            }
+            if (!inCorso) TextButton({
+                if (!ctx.packageManager.canRequestPackageInstalls()) {
+                    errore = "Prima consenti ad Agenti di installare app, poi torna qui."
+                    ctx.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}")))
+                } else {
+                    inCorso = true
+                    errore = null
+                    ambito.launch {
+                        withContext(Dispatchers.IO) { runCatching { installa(ctx.applicationContext) } }
+                            .onFailure { errore = spiega(it); inCorso = false }
+                    }
+                }
+            }) { Text("Aggiorna") }
         },
-        dismissButton = { TextButton({ chiuso = true }) { Text(if (inCorso) "Nascondi" else "Più tardi") } },
+        dismissButton = { if (!inCorso) TextButton(onChiudi) { Text("Più tardi") } },
     )
 }
