@@ -33,7 +33,7 @@ Gli APK successivi si installano sopra quello precedente, perché sono firmati c
 
 In **Impostazioni** l'app può controllare le Release di questo repo, scaricare l'APK nuovo e avviare l'installazione. Il repo è pubblico: non serve nessun token.
 
-All'apertura l'app cerca da sola la build nuova e, se c'è, una finestra propone «Aggiorna»: la scarica e la installa. La prima volta Android chiede di consentire ad Agenti di installare app. Il numero di build è quello dell'esecuzione della Action, scritto nel nome del file (`Agenti-12.apk`): l'app scarica solo APK con numero più alto di quello installato.
+All'apertura l'app cerca da sola la build nuova e, se c'è, una finestra propone «Aggiorna»: la scarica e la installa. La prima volta Android chiede di consentire ad Agenti di installare app. Il numero di build è quello dell'esecuzione della Action, scritto nel nome del file (`Agenti-12.apk`): l'app scarica solo APK con numero più alto di quello installato. Ogni sei ore il controllo gira anche ad app chiusa: se l'app è ferma da mezz'ora e può installare app, la versione nuova si installa da sola.
 
 ## Pubblicare una versione
 

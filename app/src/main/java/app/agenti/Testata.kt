@@ -10,7 +10,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -30,8 +28,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -92,14 +88,11 @@ fun TitoloSezione(testo: String, modifier: Modifier = Modifier) = Text(
 fun Modifier.pagina(margini: PaddingValues): Modifier =
     padding(top = margini.calculateTopPadding()).imePadding().verticalScroll(rememberScrollState()).padding(bottom = margini.calculateBottomPadding())
 
-/** La scheda in evidenza: dal quasi nero all'arancio, col testo bianco, di giorno e di notte. */
+/** La scheda in evidenza: quasi nera con la luce arancio lungo i bordi, col testo bianco, di giorno e di notte. */
 @Composable
 fun Eroe(modifier: Modifier = Modifier, contenuto: @Composable ColumnScope.() -> Unit) {
-    val forma = RoundedCornerShape(36.dp)
     Column(
-        modifier.fillMaxWidth().clip(forma)
-            .background(Brush.verticalGradient(listOf(Color(0xFF2A1105), Color(0xFF8C3D12), Color(0xFFC25A22))))
-            .border(1.dp, Color.White.copy(alpha = 0.28f), forma)
+        modifier.fillMaxWidth().alone(Color(0xFFE0702F), 36.dp)
             .padding(horizontal = 22.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         content = contenuto,

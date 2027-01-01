@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        AggiornaDaSola.avvia(this)
         enableEdgeToEdge()
         Scorciatoie.aggiorna(this)
         setContent { AgentiTheme { App(Store(applicationContext)) } }

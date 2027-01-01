@@ -117,7 +117,7 @@ object Updater {
         )
     }
 
-    fun install(context: Context, apk: File) {
+    fun install(context: Context, apk: File, sottofondo: Boolean = false) {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         // Da Android 12 l'aggiornamento di un'app installata da sé stessa può non chiedere conferma.
@@ -131,7 +131,7 @@ object Updater {
                 }
             }
             val pending = PendingIntent.getBroadcast(
-                context, id, Intent(context, InstallReceiver::class.java),
+                context, id, Intent(context, InstallReceiver::class.java).putExtra(AggiornaDaSola.SOTTOFONDO, sottofondo),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
             )
             session.commit(pending.intentSender)
@@ -142,6 +142,7 @@ object Updater {
 /** Riceve l'esito dell'installazione: chiede conferma all'utente o mostra l'errore. */
 class InstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (AggiornaDaSola.gestisce(context, intent)) return
         when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val confirm = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
