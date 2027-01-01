@@ -1,5 +1,11 @@
 package app.agenti
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.imePadding
@@ -68,6 +74,18 @@ fun Testata(
         Box(Modifier.size(48.dp)) { destra?.invoke() }
     }
 }
+
+/** Un tasto di solo testo che parte dal margine, in riga con quello che ha sopra. */
+@Composable
+fun TastoTesto(testo: String, modifier: Modifier = Modifier, colore: Color = Color.Unspecified, onClick: () -> Unit) =
+    TextButton(onClick, modifier.widthIn(min = 1.dp).heightIn(min = 48.dp), contentPadding = PaddingValues(0.dp)) { Text(testo, color = colore) }
+
+/** Il titolo di un gruppo: più grande del testo e staccato da quello che viene prima. */
+@Composable
+fun TitoloSezione(testo: String, modifier: Modifier = Modifier) = Text(
+    testo, modifier.padding(top = 12.dp).semantics { heading() },
+    style = MaterialTheme.typography.titleMedium, fontSize = 19.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold,
+)
 
 /** Una pagina che scorre fino al bordo in basso e si accorcia quando si apre la tastiera. */
 @Composable

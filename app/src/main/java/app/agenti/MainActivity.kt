@@ -1,5 +1,8 @@
 package app.agenti
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -243,7 +246,11 @@ private fun HomeScreen(store: Store, ctx: Ctx, agents: List<Agent>, flows: List<
                 }
             }
             if (agents.isEmpty()) item {
-                Text("Nessun agente in questo contesto: crea il primo con il tasto +.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.fillMaxWidth().padding(vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Ancora nessun agente", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("Un agente è un insieme di istruzioni da mandare alla tua AI con un tocco.", color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                    Button(onNew, Modifier.padding(top = 8.dp).heightIn(min = 56.dp)) { Text("Crea il primo agente") }
+                }
             }
             // Il più usato è già in evidenza qui sopra.
             itemsIndexed(agents.filter { it != piuUsato }, key = { _, a -> a.id }) { i, agent ->
@@ -263,7 +270,7 @@ private fun HomeScreen(store: Store, ctx: Ctx, agents: List<Agent>, flows: List<
                 }
             }
             if (flows.isNotEmpty()) item {
-                Text("Flussi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
+                TitoloSezione("Flussi")
             }
             itemsIndexed(flows, key = { _, f -> "flusso-" + f.id }) { i, flow ->
                 Surface(
@@ -281,7 +288,7 @@ private fun HomeScreen(store: Store, ctx: Ctx, agents: List<Agent>, flows: List<
                 }
             }
             if (agents.size >= 2) item {
-                TextButton(onClick = onNewFlow) { Text("Nuovo flusso") }
+                TastoTesto("Nuovo flusso", onClick = onNewFlow)
             }
         }
     }
@@ -324,20 +331,20 @@ private fun DetailScreen(store: Store, agent: Agent, ctx: Ctx, onBack: () -> Uni
             Button(onClick = { if (defaultLabel != null) send() else picking = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Text(if (defaultLabel != null) "Invia a $defaultLabel" else "Invia a…", style = MaterialTheme.typography.titleMedium)
             }
-            if (defaultLabel != null) TextButton(onClick = { picking = true }) { Text("Scegli un'altra app") }
+            if (defaultLabel != null) TastoTesto("Scegli un'altra app") { picking = true }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onEdit) { Text("Modifica") }
                 OutlinedButton(onClick = { confirmDelete = true }) { Text("Elimina") }
             }
 
-            Text("Memoria", style = MaterialTheme.typography.titleSmall)
+            TitoloSezione("Memoria")
             Text(
                 "Note che l'agente porta con sé a ogni invio: preferenze, decisioni, cose da non rifare.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             OutlinedTextField(memory, { memory = it }, Modifier.fillMaxWidth(), label = { Text("Cosa deve ricordare") }, minLines = 3)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { store.saveMemory(ctx.slug, agent.id, memory); toast(context, "Memoria salvata") }) { Text("Salva") }
+                Button(onClick = { store.saveMemory(ctx.slug, agent.id, memory); toast(context, "Memoria salvata") }) { Text("Salva") }
                 OutlinedButton(onClick = {
                     val clip = clipboardText(context).trim()
                     if (clip.isEmpty()) toast(context, "Negli appunti non c'è testo")
@@ -345,19 +352,19 @@ private fun DetailScreen(store: Store, agent: Agent, ctx: Ctx, onBack: () -> Uni
                 }) { Text("Aggiungi dagli appunti") }
             }
 
-            Text("Documenti", style = MaterialTheme.typography.titleSmall)
+            TitoloSezione("Documenti")
             Text(
                 "File di testo allegati all'agente, anche da Google Drive: i Documenti Google vengono letti come testo.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             for (doc in attachments) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(doc.name, Modifier.weight(1f))
-                TextButton(onClick = { store.deleteAttachment(ctx.slug, agent.id, doc.name); attachments = store.attachments(ctx.slug, agent.id) }) { Text("Togli") }
+                TastoTesto("Togli") { store.deleteAttachment(ctx.slug, agent.id, doc.name); attachments = store.attachments(ctx.slug, agent.id) }
             }
             OutlinedButton(onClick = { pickDocument.launch(arrayOf("text/*", "application/json", "application/vnd.google-apps.document")) }) { Text("Aggiungi documento") }
 
             if (agent.agendaDays > 0) {
-                Text("Agenda", style = MaterialTheme.typography.titleSmall)
+                TitoloSezione("Agenda")
                 Text(
                     if (Sources.canReadCalendar(context)) "A ogni invio si aggiungono gli eventi dei prossimi ${agent.agendaDays} giorni."
                     else "L'agente include l'agenda, ma manca il permesso al calendario: riattivalo da Modifica.",
@@ -401,7 +408,7 @@ private fun EditScreen(store: Store, agent: Agent?, onBack: () -> Unit, onSave: 
     }) { padding ->
         Column(Modifier.padding(padding).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (agent == null) {
-                Text("Far scrivere l'agente a un'AI", style = MaterialTheme.typography.titleSmall)
+                TitoloSezione("Far scrivere l'agente a un'AI")
                 OutlinedTextField(idea, { idea = it }, Modifier.fillMaxWidth(), label = { Text("Che attività deve fare?") }, minLines = 2)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { if (defaultLabel != null) Share.send(context, Prompt.forNewAgent(idea), store.target()) else picking = true }, enabled = idea.isNotBlank()) {
@@ -469,7 +476,7 @@ private fun ContextsScreen(store: Store, contexts: List<Ctx>, current: Ctx, onBa
                     OutlinedButton(onClick = { export.launch("contesto-${current.slug}.zip") }) { Text("Esporta") }
                     OutlinedButton(onClick = { import.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }) { Text("Importa") }
                 }
-                if (contexts.size > 1) TextButton(onClick = { confirmDelete = true }) { Text("Elimina questo contesto") }
+                if (contexts.size > 1) TastoTesto("Elimina questo contesto", colore = MaterialTheme.colorScheme.error) { confirmDelete = true }
             }
         }
     }
@@ -529,15 +536,18 @@ private fun SettingsScreen(store: Store, onFound: (Update?) -> Unit, onBack: () 
         Testata("Impostazioni", onBack)
     }) { padding ->
         Column(Modifier.pagina(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("App a cui inviare gli agenti", style = MaterialTheme.typography.titleSmall)
+            TitoloSezione("App a cui inviare gli agenti")
             for ((pkg, label) in listOf<Pair<String?, String>>(null to "Chiedi ogni volta") + Share.installed(context).map { it.pkg to it.label }) {
-                Row(Modifier.fillMaxWidth().clickable { store.setTarget(pkg); targetPkg = pkg }, verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = targetPkg == pkg, onClick = { store.setTarget(pkg); targetPkg = pkg })
+                Row(
+                    Modifier.fillMaxWidth().selectable(targetPkg == pkg, role = Role.RadioButton) { store.setTarget(pkg); targetPkg = pkg }.heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    RadioButton(selected = targetPkg == pkg, onClick = null)
                     Text(label)
                 }
             }
 
-            Text("Aggiornamenti", style = MaterialTheme.typography.titleSmall)
+            TitoloSezione("Aggiornamenti")
             Text("Build installata: ${Updater.installedBuild(context)}.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             FilledTonalButton({
                 scope.launch {

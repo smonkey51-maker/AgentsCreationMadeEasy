@@ -43,9 +43,7 @@ fun NovitaSection() {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick = { aperta = !aperta }, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(if (aperta) "Nascondi le novità" else "Novità delle versioni")
-        }
+        TastoTesto(if (aperta) "Nascondi le novità" else "Novità delle versioni") { aperta = !aperta }
         if (aperta) {
             errore?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             val lista = elenco

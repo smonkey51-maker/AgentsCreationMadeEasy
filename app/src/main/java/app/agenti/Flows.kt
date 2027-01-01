@@ -1,5 +1,8 @@
 package app.agenti
 
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.heightIn
@@ -52,7 +55,7 @@ internal fun FlowEditScreen(store: Store, slug: String, agents: List<Agent>, flo
     ) { padding ->
         Column(Modifier.padding(padding).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Nome del flusso") }, singleLine = true)
-            Text("Passi, in ordine", style = MaterialTheme.typography.titleSmall)
+            TitoloSezione("Passi, in ordine")
             Text(
                 "L'uscita di ogni agente viene passata al successivo. Servono almeno due agenti.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -60,12 +63,20 @@ internal fun FlowEditScreen(store: Store, slug: String, agents: List<Agent>, flo
             steps.forEachIndexed { i, id ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("${i + 1}. ${agents.firstOrNull { it.id == id }?.name ?: id}", Modifier.weight(1f))
-                    TextButton(onClick = { steps = steps.filterIndexed { j, _ -> j != i } }) { Text("Togli") }
+                    TastoTesto("Togli") { steps = steps.filterIndexed { j, _ -> j != i } }
                 }
             }
-            Text("Aggiungi un agente", style = MaterialTheme.typography.titleSmall)
+            TitoloSezione("Aggiungi un agente")
             if (agents.isEmpty()) Text("Prima crea almeno due agenti: un flusso li mette in fila.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            for (a in agents) TextButton(onClick = { steps = steps + a.id }) { Text(a.name) }
+            for (a in agents) Surface(
+                onClick = { steps = steps + a.id }, shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainerLow, border = bordoScheda(), modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(a.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Icon(painterResource(R.drawable.ic_piu), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
     }
 }
@@ -101,7 +112,7 @@ internal fun FlowRunScreen(store: Store, ctx: Ctx, agents: List<Agent>, flow: Fl
                 Text("Questo flusso ha bisogno di almeno due agenti esistenti.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else if (!done) {
                 val agent = steps[index]
-                Text("Passo ${index + 1} di ${steps.size}: ${agent.name}", style = MaterialTheme.typography.titleSmall)
+                TitoloSezione("Passo ${index + 1} di ${steps.size}: ${agent.name}")
                 if (agent.role.isNotBlank()) Text(agent.role, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (index == 0) {
                     OutlinedTextField(request, { request = it }, Modifier.fillMaxWidth(), label = { Text("Richiesta") }, minLines = 3)
@@ -121,11 +132,11 @@ internal fun FlowRunScreen(store: Store, ctx: Ctx, agents: List<Agent>, flow: Fl
                     if (clip.isBlank()) toast(context, "Negli appunti non c'è testo") else outputs = outputs + clip.trim()
                 }, modifier = Modifier.fillMaxWidth()) { Text("Incolla la risposta e vai avanti") }
                 if (index > 0) {
-                    TextButton(onClick = { outputs = outputs.dropLast(1) }) { Text("Torna al passo precedente") }
-                    TextButton(onClick = { outputs = emptyList() }) { Text("Ricomincia") }
+                    TastoTesto("Torna al passo precedente") { outputs = outputs.dropLast(1) }
+                    TastoTesto("Ricomincia") { outputs = emptyList() }
                 }
             } else {
-                Text("Flusso completato", style = MaterialTheme.typography.titleSmall)
+                TitoloSezione("Flusso completato")
                 OutlinedTextField(outputs.last(), {}, Modifier.fillMaxWidth(), readOnly = true, label = { Text("Risultato finale") }, minLines = 6)
                 Button(onClick = { Share.copy(context, outputs.last()) }, modifier = Modifier.fillMaxWidth()) { Text("Copia il risultato") }
                 OutlinedButton(onClick = { outputs = emptyList() }) { Text("Ricomincia") }
