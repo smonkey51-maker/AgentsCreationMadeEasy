@@ -1,5 +1,9 @@
 package app.agenti
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.background
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
@@ -230,20 +234,23 @@ private fun HomeScreen(store: Store, ctx: Ctx, agents: List<Agent>, flows: List<
             ) { Icon(painterResource(R.drawable.ic_piu), "Nuovo agente") }
         },
     ) { padding ->
+        val sera = isSystemInDarkTheme()
+        Column(Modifier.fillMaxSize()) {
+        TestataFoto(
+            if (sera) R.drawable.foto_ufficio_sera else R.drawable.foto_ufficio, "Agenti",
+            ctx.name + " · " + if (agents.size == 1) "1 agente" else "${agents.size} agenti", if (sera) Color.White else Color(0xFF33160A),
+        ) {
+            TastoTondo(R.drawable.ic_persone, "Contesti", onContexts)
+            TastoTondo(R.drawable.ic_impostazioni, "Impostazioni", onSettings)
+        }
+        Box(Modifier.weight(1f).foglioSullaFoto().background(MaterialTheme.colorScheme.background)) {
+        SfondoSquadra()
         LazyColumn(
             // Si scorre fino al bordo in basso, sotto il tasto e la barra di Android.
-            Modifier.padding(top = padding.calculateTopPadding()),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp + padding.calculateBottomPadding()),
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp + padding.calculateBottomPadding()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
-                Testata(
-                    "Agenti", modifier = Modifier,
-                    sotto = ctx.name + " · " + if (agents.size == 1) "1 agente" else "${agents.size} agenti",
-                    sinistra = { TastoTondo(R.drawable.ic_persone, "Contesti", onContexts) },
-                    destra = { TastoTondo(R.drawable.ic_impostazioni, "Impostazioni", onSettings) },
-                )
-            }
             if (piuUsato != null) item {
                 Eroe(Modifier.clickable { onOpen(piuUsato) }.rimbalzo(), viso = { Volto(piuUsato.name, piuUsato.role, 104.dp) }) {
                     Text("Usato più spesso", color = Color(0xFFFFE0CC), style = MaterialTheme.typography.labelLarge)
@@ -300,6 +307,8 @@ private fun HomeScreen(store: Store, ctx: Ctx, agents: List<Agent>, flows: List<
             if (agents.size >= 2) item {
                 TastoTesto("Nuovo flusso", onClick = onNewFlow)
             }
+        }
+        }
         }
     }
 }

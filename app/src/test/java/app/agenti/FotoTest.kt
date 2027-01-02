@@ -1,5 +1,8 @@
 package app.agenti
 
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.ViewCompat
+import androidx.core.graphics.Insets
 import android.app.Application
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
@@ -49,6 +52,15 @@ class FotoTest {
             s.saveFlow(slug, null, "Dalla lettera alla risposta", listOf(fatti[0].id, fatti[9].id, fatti[11].id))
         }
         regola.setContent { AgentiTheme { App(s) } }
+        conOrologio()
+    }
+
+    /** L'orologio in cima occupa spazio anche nella foto, come sul telefono. */
+    private fun conOrologio() {
+        regola.activity.runOnUiThread {
+            val alto = (40 * regola.activity.resources.displayMetrics.density).toInt()
+            ViewCompat.dispatchApplyWindowInsets(regola.activity.window.decorView, WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, alto, 0, 0)).build())
+        }
     }
 
     private fun foto(nome: String) {
@@ -62,6 +74,7 @@ class FotoTest {
     @Test fun casa() { apri(); foto("1-casa") }
     @Test @Config(qualifiers = "+h2200dp") fun tutti() { apri(); foto("9-tutti") }
     @Test @Config(qualifiers = "+night") fun notte() { apri(); foto("2-notte") }
+    @Test @Config(qualifiers = "+w360dp-h640dp", fontScale = 1.5f) fun piccolo() { apri(); foto("7-piccolo") }
     @Test fun vuoto() { apri(vuoto = true); foto("3-vuoto") }
     @Test fun agente() { apri(); regola.onNodeWithText("Cuoca di casa").performClick(); foto("4-agente") }
     @Test fun nuovo() { apri(); regola.onAllNodes(hasContentDescription("Nuovo agente")).onFirst().performClick(); regola.onAllNodes(hasText("Nome")).onFirst().performTextInput("Giardiniere"); foto("5-nuovo") }
