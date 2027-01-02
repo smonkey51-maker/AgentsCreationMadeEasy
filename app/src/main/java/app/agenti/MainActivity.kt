@@ -419,7 +419,7 @@ private fun EditScreen(store: Store, agent: Agent?, onBack: () -> Unit, onSave: 
         Column(Modifier.padding(padding).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (agent == null) {
                 TitoloSezione("Fallo scrivere a un'AI")
-                Text("1. Scrivi cosa deve fare e invialo.  2. Copia la risposta dell'AI.  3. Torna qui e tocca «Incolla la risposta»: i campi si riempiono da soli.",
+                Text("1. Scrivi cosa deve fare e invialo.\n2. Copia la risposta dell'AI.\n3. Torna qui e tocca «Incolla la risposta»: i campi si riempiono da soli.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(idea, { idea = it }, Modifier.fillMaxWidth(), label = { Text("Cosa deve fare?") }, minLines = 2)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
