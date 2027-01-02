@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Un agente col suo cappello e il fumetto: la squadra risponde. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path android:fillColor="@color/icona_segno" android:pathData="M34,36h40a3,3 0 0 1 3,3v0a3,3 0 0 1 -3,3h-40a3,3 0 0 1 -3,-3v0a3,3 0 0 1 3,-3z" />
-    <path android:fillColor="@color/icona_segno" android:pathData="M34,51h40a3,3 0 0 1 3,3v0a3,3 0 0 1 -3,3h-40a3,3 0 0 1 -3,-3v0a3,3 0 0 1 3,-3z" />
-    <path android:fillColor="@color/icona_segno" android:pathData="M34,66h24a3,3 0 0 1 3,3v0a3,3 0 0 1 -3,3h-24a3,3 0 0 1 -3,-3v0a3,3 0 0 1 3,-3z" />
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFB8501F" android:pathData="M27,86c0,-14 9,-20 19,-20h6c10,0 19,6 19,20z" />
+    <path android:fillColor="#FFF2C29B" android:pathData="M44,58h10v13a5,5 0,0 1,-10 0z" />
+    <path android:fillColor="#FFF2C29B" android:pathData="M34,45a15,15 0,0 1,30 0v4a15,15 0,0 1,-30 0z" />
+    <path android:fillColor="#FF5B3622" android:pathData="M33,46c-1,-13 7,-19 16,-19c10,0 17,7 16,19c-3,-6 -7,-8 -12,-8c-7,0 -13,2 -20,8z" />
+    <path android:fillColor="#FF33241C" android:pathData="M43,47m-2,0a2,2.400 0,1 1,4 0a2,2.400 0,1 1,-4 0M55,47m-2,0a2,2.400 0,1 1,4 0a2,2.400 0,1 1,-4 0" />
+    <path android:strokeColor="#FF33241C" android:strokeWidth="2.200" android:strokeLineCap="round" android:pathData="M44,55q5,4 10,0" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M67,24h13a6,6 0,0 1,6 6v6a6,6 0,0 1,-6 6h-6l-7,6l1,-6.500a6,6 0,0 1,-6 -5.500v-6a6,6 0,0 1,5 -6z" />
+    <path android:fillColor="#FFE8743B" android:pathData="M68,33m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0M74,33m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0M80,33m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0" />
 </vector>

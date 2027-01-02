@@ -15,6 +15,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -46,27 +49,17 @@ fun Modifier.entra(indice: Int): Modifier {
     }
 }
 
-private val TINTE = listOf(
-    Color(0xFFE8743B), Color(0xFFD9A441), Color(0xFF6FA287), Color(0xFF5E9BC7), Color(0xFFB07CC6), Color(0xFFD0687C),
-)
-
-/** Tondo colorato con l'iniziale: il colore dipende dal nome, quindi resta sempre lo stesso. */
+/** Il flusso come passaggio di consegne: i visi degli agenti in ordine, uniti da una linea. [inCorso] è chi lavora adesso. */
 @Composable
-fun Avatar(nome: String, misura: androidx.compose.ui.unit.Dp = 44.dp) {
-    val colore = TINTE[(nome.hashCode().and(0x7fffffff)) % TINTE.size]
-    Box(Modifier.size(misura).clip(CircleShape).background(colore.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
-        Text(nome.trim().take(1).uppercase(), color = colore, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-    }
-}
-
-/** Il flusso come percorso a tappe: un tondo numerato per ogni agente, uniti da una linea. */
-@Composable
-fun PercorsoFlusso(passi: Int, modifier: Modifier = Modifier) {
+fun PercorsoFlusso(agenti: List<Pair<String, String>>, modifier: Modifier = Modifier, inCorso: Int? = null) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        for (i in 0 until passi) {
-            if (i > 0) Box(Modifier.weight(1f).height(2.dp).background(MaterialTheme.colorScheme.outlineVariant))
-            Box(Modifier.size(26.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
-                Text("${i + 1}", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+        agenti.forEachIndexed { i, (nome, ruolo) ->
+            if (i > 0) Box(Modifier.weight(1f).widthIn(min = 2.dp).height(2.dp).background(MaterialTheme.colorScheme.outlineVariant))
+            val adesso = i == inCorso
+            // Con tanti passi i visi si stringono: la riga deve starci intera.
+            val misura = if (agenti.size > 6) 32.dp else 44.dp
+            Box(Modifier.border(2.5.dp, if (adesso) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape).padding(3.dp)) {
+                Volto(nome, ruolo, misura, Modifier.graphicsLayer { alpha = if (inCorso == null || i <= inCorso) 1f else .45f })
             }
         }
     }

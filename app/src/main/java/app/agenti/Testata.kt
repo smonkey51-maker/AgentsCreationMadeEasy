@@ -27,6 +27,11 @@ import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -88,13 +93,19 @@ fun TitoloSezione(testo: String, modifier: Modifier = Modifier) = Text(
 fun Modifier.pagina(margini: PaddingValues): Modifier =
     padding(top = margini.calculateTopPadding()).imePadding().verticalScroll(rememberScrollState()).padding(bottom = margini.calculateBottomPadding())
 
-/** La scheda in evidenza: quasi nera con la luce arancio lungo i bordi, col testo bianco, di giorno e di notte. */
+/** La scheda in evidenza: il tesserino dell'agente, arancio scuro con l'asola in alto, il viso e il testo bianco. */
 @Composable
-fun Eroe(modifier: Modifier = Modifier, contenuto: @Composable ColumnScope.() -> Unit) {
+fun Eroe(modifier: Modifier = Modifier, viso: @Composable () -> Unit, contenuto: @Composable ColumnScope.() -> Unit) {
+    val forma = RoundedCornerShape(32.dp)
     Column(
-        modifier.fillMaxWidth().alone(Color(0xFFE0702F), 36.dp)
-            .padding(horizontal = 22.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        content = contenuto,
-    )
+        modifier.fillMaxWidth().clip(forma).background(Brush.linearGradient(listOf(Color(0xFF9C4317), Color(0xFF5A220B))))
+            .border(1.dp, Color.White.copy(alpha = .14f), forma).padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 20.dp),
+    ) {
+        // L'asola del laccetto.
+        Box(Modifier.align(Alignment.CenterHorizontally).size(52.dp, 9.dp).background(Color.Black.copy(alpha = .35f), CircleShape))
+        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Box(Modifier.border(3.dp, Color(0xFFFFE0CC), CircleShape).padding(3.dp)) { viso() }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), content = contenuto)
+        }
+    }
 }

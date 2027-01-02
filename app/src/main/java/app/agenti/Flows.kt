@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
@@ -42,6 +43,7 @@ internal fun FlowEditScreen(store: Store, slug: String, agents: List<Agent>, flo
     var name by rememberSaveable { mutableStateOf(flow?.name.orEmpty()) }
     var steps by rememberSaveable { mutableStateOf(flow?.steps.orEmpty().filter { id -> agents.any { it.id == id } }) }
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             Testata(if (flow == null) "Nuovo flusso" else "Modifica flusso", onBack)
         },
@@ -68,7 +70,9 @@ internal fun FlowEditScreen(store: Store, slug: String, agents: List<Agent>, flo
             )
             steps.forEachIndexed { i, id ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${i + 1}. ${agents.firstOrNull { it.id == id }?.name ?: id}", Modifier.weight(1f))
+                    val a = agents.firstOrNull { it.id == id }
+                    Volto(a?.name ?: id, a?.role.orEmpty(), 40.dp)
+                    Text("${i + 1}. ${a?.name ?: id}", Modifier.weight(1f).padding(start = 12.dp))
                     TastoTesto("Togli") { steps = steps.filterIndexed { j, _ -> j != i } }
                 }
             }
@@ -79,7 +83,8 @@ internal fun FlowEditScreen(store: Store, slug: String, agents: List<Agent>, flo
                 color = MaterialTheme.colorScheme.surfaceContainerLow, border = bordoScheda(), modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(a.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Volto(a.name, a.role, 44.dp)
+                    Text(a.name, Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.titleMedium)
                     Icon(painterResource(R.drawable.ic_piu), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -110,7 +115,7 @@ internal fun FlowRunScreen(store: Store, ctx: Ctx, agents: List<Agent>, flow: Fl
         return Prompt.forAgent(agent, ctx, request, Sources.extras(context, store, ctx.slug, agent))
     }
 
-    Scaffold(topBar = {
+    Scaffold(containerColor = Color.Transparent, topBar = {
         Testata(flow.name, onBack)
     }) { padding ->
         Column(Modifier.pagina(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -118,6 +123,7 @@ internal fun FlowRunScreen(store: Store, ctx: Ctx, agents: List<Agent>, flow: Fl
                 Text("Questo flusso ha bisogno di almeno due agenti esistenti.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else if (!done) {
                 val agent = steps[index]
+                PercorsoFlusso(steps.map { it.name to it.role }, inCorso = index)
                 TitoloSezione("Passo ${index + 1} di ${steps.size}: ${agent.name}")
                 if (agent.role.isNotBlank()) Text(agent.role, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (index == 0) {
@@ -142,6 +148,7 @@ internal fun FlowRunScreen(store: Store, ctx: Ctx, agents: List<Agent>, flow: Fl
                     TastoTesto("Ricomincia") { outputs = emptyList() }
                 }
             } else {
+                PercorsoFlusso(steps.map { it.name to it.role })
                 TitoloSezione("Flusso completato")
                 OutlinedTextField(outputs.last(), {}, Modifier.fillMaxWidth(), readOnly = true, label = { Text("Risultato finale") }, minLines = 6)
                 Button(onClick = { Share.copy(context, outputs.last()) }, modifier = Modifier.fillMaxWidth()) { Text("Copia il risultato") }

@@ -125,7 +125,7 @@ private val SalvaSchermata = listSaver<Screen, String?>(
 )
 
 @Composable
-private fun App(store: Store) {
+internal fun App(store: Store) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var contexts by remember { mutableStateOf(store.contexts()) }
@@ -211,11 +211,15 @@ private fun App(store: Store) {
 
 internal fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 
+/** Chi aspetta che la squadra cominci. */
+private val SEDIE_VUOTE = listOf("Ada" to "Scrive testi", "Bruno" to "Cucina", "Cora" to "Programmazione")
+
 @Composable
 private fun HomeScreen(store: Store, ctx: Ctx, agents: List<Agent>, flows: List<Flow>, onFlow: (Flow) -> Unit, onNewFlow: () -> Unit, onOpen: (Agent) -> Unit, onSettings: () -> Unit, onNew: () -> Unit, onContexts: () -> Unit) {
     val tocco = LocalHapticFeedback.current
     val piuUsato = remember(agents, ctx.slug) { agents.maxByOrNull { store.usi(ctx.slug, it.id) }?.takeIf { store.usi(ctx.slug, it.id) > 0 } }
     Scaffold(
+        containerColor = Color.Transparent,
         floatingActionButton = {
             // Senza agenti il tasto per crearne uno è già al centro della pagina.
             if (agents.isNotEmpty()) FloatingActionButton(
@@ -241,7 +245,7 @@ private fun HomeScreen(store: Store, ctx: Ctx, agents: List<Agent>, flows: List<
                 )
             }
             if (piuUsato != null) item {
-                Eroe(Modifier.clickable { onOpen(piuUsato) }.rimbalzo()) {
+                Eroe(Modifier.clickable { onOpen(piuUsato) }.rimbalzo(), viso = { Volto(piuUsato.name, piuUsato.role, 104.dp) }) {
                     Text("Usato più spesso", color = Color(0xFFFFE0CC), style = MaterialTheme.typography.labelLarge)
                     Text(piuUsato.name, color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
                     if (piuUsato.role.isNotBlank()) Text(piuUsato.role, color = Color(0xFFFFF0E6), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -249,6 +253,7 @@ private fun HomeScreen(store: Store, ctx: Ctx, agents: List<Agent>, flows: List<
             }
             if (agents.isEmpty()) item {
                 Column(Modifier.fillMaxWidth().padding(vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilaVolti(SEDIE_VUOTE, 84.dp, Modifier.padding(bottom = 12.dp), occhiChiusi = true)
                     Text("Ancora nessun agente", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text("Un agente è un insieme di istruzioni da mandare alla tua AI con un tocco.", color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                     Button(onNew, Modifier.padding(top = 8.dp).heightIn(min = 56.dp)) { Text("Crea il primo agente") }
@@ -262,9 +267,12 @@ private fun HomeScreen(store: Store, ctx: Ctx, agents: List<Agent>, flows: List<
                     modifier = Modifier.fillMaxWidth().entra(i).animateItem().rimbalzo(),
                 ) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Avatar(agent.name)
+                        Volto(agent.name, agent.role, 60.dp)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(agent.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            // Se il nome è già il mestiere non si ripete.
+                            val mestiere = Mestiere.di(agent.name, agent.role).nome
+                            if (!mestiere.equals(agent.name.trim(), ignoreCase = true)) Text(mestiere, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                             if (agent.role.isNotBlank()) Text(agent.role, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                         Text("›", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -285,7 +293,7 @@ private fun HomeScreen(store: Store, ctx: Ctx, agents: List<Agent>, flows: List<
                             Text(flow.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text("${flow.steps.size} passi", Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        PercorsoFlusso(flow.steps.size)
+                        PercorsoFlusso(flow.steps.map { id -> agents.firstOrNull { it.id == id }.let { (it?.name ?: id) to it?.role.orEmpty() } })
                     }
                 }
             }
@@ -317,13 +325,13 @@ private fun DetailScreen(store: Store, agent: Agent, ctx: Ctx, onBack: () -> Uni
             else { store.addAttachment(ctx.slug, agent.id, doc.name, doc.text); attachments = store.attachments(ctx.slug, agent.id) }
         }
     }
-    Scaffold(topBar = {
+    Scaffold(containerColor = Color.Transparent, topBar = {
         Testata(agent.name, onBack)
     }) { padding ->
         Column(Modifier.pagina(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (agent.role.isNotBlank()) Eroe {
-                Text("Cosa fa", color = Color(0xFFFFE0CC), style = MaterialTheme.typography.labelLarge)
-                Text(agent.role, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Eroe(viso = { Volto(agent.name, agent.role, 104.dp) }) {
+                Text(Mestiere.di(agent.name, agent.role).nome, color = Color(0xFFFFE0CC), style = MaterialTheme.typography.labelLarge)
+                Text(agent.role.ifBlank { agent.name }, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
             OutlinedTextField(request, { request = it }, Modifier.fillMaxWidth(), label = { Text("Cosa ti serve adesso? (facoltativo)") }, minLines = 3)
             Button(onClick = { if (defaultLabel != null) send() else picking = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
@@ -401,7 +409,7 @@ private fun EditScreen(store: Store, agent: Agent?, onBack: () -> Unit, onSave: 
     val askCalendar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) { agenda = false; toast(context, "Senza il permesso al calendario l'agenda non si può includere") }
     }
-    Scaffold(topBar = {
+    Scaffold(containerColor = Color.Transparent, topBar = {
         Testata(if (agent == null) "Nuovo agente" else "Modifica agente", onBack)
     }, bottomBar = {
         val manca = when {
@@ -435,6 +443,11 @@ private fun EditScreen(store: Store, agent: Agent?, onBack: () -> Unit, onSave: 
                 TitoloSezione("Oppure scrivilo tu")
             }
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Nome") }, singleLine = true)
+            // Il viso arriva mentre si scrive: dice subito che mestiere ha capito l'app.
+            if (name.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Volto(name, role, 72.dp)
+                Text("Mestiere: ${Mestiere.di(name, role).nome.lowercase()}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             OutlinedTextField(role, { role = it }, Modifier.fillMaxWidth(), label = { Text("Cosa fa, in una frase") })
             OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("Istruzioni: come deve comportarsi") }, minLines = 8)
             Row(Modifier.fillMaxWidth().clickable { agenda = !agenda; if (agenda && !Sources.canReadCalendar(context)) askCalendar.launch(Manifest.permission.READ_CALENDAR) }, verticalAlignment = Alignment.CenterVertically) {
@@ -466,7 +479,7 @@ private fun ContextsScreen(store: Store, contexts: List<Ctx>, current: Ctx, onBa
             .onFailure { toast(context, it.motivo("Importazione non riuscita")) }
     }
 
-    Scaffold(topBar = {
+    Scaffold(containerColor = Color.Transparent, topBar = {
         Testata("Contesti", onBack)
     }) { padding ->
         Column(Modifier.pagina(padding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -477,7 +490,7 @@ private fun ContextsScreen(store: Store, contexts: List<Ctx>, current: Ctx, onBa
             for (c in contexts) ListItem(
                 headlineContent = { Text(c.name) },
                 supportingContent = { if (c.slug == current.slug) Text("In uso, anche dal widget") },
-                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 modifier = Modifier.clickable { store.setActive(c.slug); onChanged() },
             )
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -547,7 +560,7 @@ private fun SettingsScreen(store: Store, onFound: (Update?) -> Unit, onBack: () 
     var targetPkg by remember { mutableStateOf(store.target()) }
     var status by remember { mutableStateOf<String?>(null) }
 
-    Scaffold(topBar = {
+    Scaffold(containerColor = Color.Transparent, topBar = {
         Testata("Impostazioni", onBack)
     }) { padding ->
         Column(Modifier.pagina(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

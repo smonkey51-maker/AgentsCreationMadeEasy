@@ -43,6 +43,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
     buildFeatures { compose = true }
+    testOptions { unitTests.isIncludeAndroidResources = true }
 
     // Controllo statico: risorse inutilizzate e problemi gravi fanno fallire la verifica.
     lint {
@@ -53,6 +54,9 @@ android {
         lintConfig = file("lint.xml")
     }
 }
+
+// Le foto delle schermate si fanno solo su richiesta: -Pfoto=cartella
+tasks.withType<Test>().configureEach { providers.gradleProperty("foto").orNull?.let { systemProperty("foto", it) } }
 
 dependencies {
     implementation(platform(libs.compose.bom))
@@ -66,5 +70,9 @@ dependencies {
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
     testImplementation(libs.json)
 }
