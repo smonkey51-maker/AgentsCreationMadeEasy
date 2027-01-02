@@ -46,18 +46,24 @@ internal fun FlowEditScreen(store: Store, slug: String, agents: List<Agent>, flo
             Testata(if (flow == null) "Nuovo flusso" else "Modifica flusso", onBack)
         },
         bottomBar = {
+            val manca = when {
+                name.isBlank() -> "Manca il nome"
+                steps.isEmpty() -> "Aggiungi due agenti"
+                steps.size == 1 -> "Aggiungi un altro agente"
+                else -> null
+            }
             Button(
                 onClick = { store.saveFlow(slug, flow?.id, name, steps); onSaved() },
-                enabled = name.isNotBlank() && steps.size >= 2,
+                enabled = manca == null,
                 modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp).heightIn(min = 56.dp),
-            ) { Text("Salva flusso") }
+            ) { Text(manca ?: "Salva flusso") }
         },
     ) { padding ->
         Column(Modifier.padding(padding).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Nome del flusso") }, singleLine = true)
             TitoloSezione("Passi, in ordine")
             Text(
-                "L'uscita di ogni agente viene passata al successivo. Servono almeno due agenti.",
+                "La risposta del primo agente passa al secondo, e così via. Tocca gli agenti qui sotto nell'ordine in cui devono lavorare.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             steps.forEachIndexed { i, id ->

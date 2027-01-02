@@ -325,15 +325,17 @@ private fun DetailScreen(store: Store, agent: Agent, ctx: Ctx, onBack: () -> Uni
                 Text("Cosa fa", color = Color(0xFFFFE0CC), style = MaterialTheme.typography.labelLarge)
                 Text(agent.role, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
-            Surface(
-                shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = bordoScheda(), modifier = Modifier.fillMaxWidth(),
-            ) { Text(agent.instructions, Modifier.padding(16.dp)) }
-            OutlinedTextField(request, { request = it }, Modifier.fillMaxWidth(), label = { Text("Richiesta (facoltativa)") }, minLines = 3)
+            OutlinedTextField(request, { request = it }, Modifier.fillMaxWidth(), label = { Text("Cosa ti serve adesso? (facoltativo)") }, minLines = 3)
             Button(onClick = { if (defaultLabel != null) send() else picking = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Text(if (defaultLabel != null) "Invia a $defaultLabel" else "Invia a…", style = MaterialTheme.typography.titleMedium)
             }
             if (defaultLabel != null) TastoTesto("Scegli un'altra app") { picking = true }
+            TitoloSezione("Istruzioni")
+            Text("Partono insieme alla tua richiesta.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Surface(
+                shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = bordoScheda(), modifier = Modifier.fillMaxWidth(),
+            ) { Text(agent.instructions, Modifier.padding(16.dp)) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onEdit) { Text("Modifica") }
                 OutlinedButton(onClick = { confirmDelete = true }) { Text("Elimina") }
@@ -402,32 +404,39 @@ private fun EditScreen(store: Store, agent: Agent?, onBack: () -> Unit, onSave: 
     Scaffold(topBar = {
         Testata(if (agent == null) "Nuovo agente" else "Modifica agente", onBack)
     }, bottomBar = {
+        val manca = when {
+            name.isBlank() && text.isBlank() -> "Mancano il nome e le istruzioni"
+            name.isBlank() -> "Manca il nome"
+            text.isBlank() -> "Mancano le istruzioni"
+            else -> null
+        }
         Button(
             onClick = { onSave(name, role, text, if (agenda) 7 else 0) },
-            enabled = name.isNotBlank() && text.isNotBlank(),
+            enabled = manca == null,
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp).heightIn(min = 56.dp),
-        ) { Text("Salva") }
+        ) { Text(manca ?: "Salva") }
     }) { padding ->
         Column(Modifier.padding(padding).padding(horizontal = 16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (agent == null) {
-                TitoloSezione("Far scrivere l'agente a un'AI")
-                OutlinedTextField(idea, { idea = it }, Modifier.fillMaxWidth(), label = { Text("Che attività deve fare?") }, minLines = 2)
+                TitoloSezione("Fallo scrivere a un'AI")
+                Text("1. Scrivi cosa deve fare e invialo.  2. Copia la risposta dell'AI.  3. Torna qui e tocca «Incolla la risposta»: i campi si riempiono da soli.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(idea, { idea = it }, Modifier.fillMaxWidth(), label = { Text("Cosa deve fare?") }, minLines = 2)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { if (defaultLabel != null) Share.send(context, Prompt.forNewAgent(idea), store.target()) else picking = true }, enabled = idea.isNotBlank()) {
                         Text(if (defaultLabel != null) "Invia a $defaultLabel" else "Invia a…")
                     }
                     OutlinedButton(onClick = {
                         val parsed = AgentFile.parseLoose(clipboardText(context))
-                        if (parsed == null || parsed.body.isBlank()) toast(context, "Negli appunti non c'è un agente nel formato giusto")
+                        if (parsed == null || parsed.body.isBlank()) toast(context, "Negli appunti non c'è la risposta dell'AI: copiala tutta e riprova")
                         else { name = parsed.fields["name"].orEmpty(); role = parsed.fields["role"].orEmpty(); text = parsed.body }
-                    }) { Text("Incolla agente") }
+                    }) { Text("Incolla la risposta") }
                 }
-                Text("Copia la risposta dell'AI e premi «Incolla agente», oppure scrivi l'agente a mano qui sotto.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TitoloSezione("Oppure scrivilo tu")
             }
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Nome") }, singleLine = true)
             OutlinedTextField(role, { role = it }, Modifier.fillMaxWidth(), label = { Text("Cosa fa, in una frase") })
-            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("Istruzioni") }, minLines = 8)
+            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("Istruzioni: come deve comportarsi") }, minLines = 8)
             Row(Modifier.fillMaxWidth().clickable { agenda = !agenda; if (agenda && !Sources.canReadCalendar(context)) askCalendar.launch(Manifest.permission.READ_CALENDAR) }, verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = agenda, onCheckedChange = null)
                 Text("Includi l'agenda dei prossimi 7 giorni", Modifier.padding(start = 8.dp))
@@ -461,15 +470,19 @@ private fun ContextsScreen(store: Store, contexts: List<Ctx>, current: Ctx, onBa
         Testata("Contesti", onBack)
     }) { padding ->
         Column(Modifier.pagina(padding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "Un contesto tiene insieme gli agenti di una parte della tua vita, per esempio lavoro e casa. Tocca quello che vuoi usare.",
+                Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             for (c in contexts) ListItem(
                 headlineContent = { Text(c.name) },
-                supportingContent = { if (c.slug == current.slug) Text("Attivo, usato dal widget") },
+                supportingContent = { if (c.slug == current.slug) Text("In uso, anche dal widget") },
                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
                 modifier = Modifier.clickable { store.setActive(c.slug); onChanged() },
             )
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Nome del contesto") }, singleLine = true)
-                OutlinedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), label = { Text("Regole del contesto, aggiunte a ogni agente") }, minLines = 4)
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Nome") }, singleLine = true)
+                OutlinedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), label = { Text("Cosa devono sapere tutti i suoi agenti") }, minLines = 4)
                 Button(onClick = { store.saveContext(current.slug, name.ifBlank { current.name }, notes); onChanged() }, modifier = Modifier.fillMaxWidth()) {
                     Text("Salva contesto")
                 }
