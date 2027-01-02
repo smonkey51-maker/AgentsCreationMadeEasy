@@ -5,7 +5,7 @@
     </style>
     <style name="Theme.Agenti.Trampolino" parent="android:Theme.Translucent.NoTitleBar" />
 
-    <!-- Avvio: un agente della squadra su fondo scuro, poi si passa a Theme.Agenti -->
+    <!-- Avvio: segno arancio su fondo scuro, poi si passa a Theme.Agenti -->
     <style name="Theme.Agenti.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/fondo</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_foreground</item>
